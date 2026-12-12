@@ -6,6 +6,67 @@
   <title>ROTON RRTR Game Console · Dice, Poker &amp; Competitions</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+  <script type="module">
+    import { createAppKit } from 'https://esm.sh/@reown/appkit';
+    import { EthersAdapter } from 'https://esm.sh/@reown/appkit-adapter-ethers';
+    import { bsc, polygon } from 'https://esm.sh/@reown/appkit/networks';
+
+    const projectId = 'db6af3372f722385b2e4c5df24341c63';
+    const REOWN_NETWORKS = {
+      56: bsc,
+      137: polygon
+    };
+
+    const modal = createAppKit({
+      adapters: [new EthersAdapter()],
+      networks: [bsc, polygon],
+      defaultNetwork: bsc,
+      projectId,
+      metadata: {
+        name: 'ROTON RRTR Game Console',
+        description: 'Dice, Video Poker & Competitions powered by RRTR',
+        url: window.location.origin,
+        icons: []
+      },
+      features: {
+        analytics: false
+      }
+    });
+
+    window.appKitModal = modal;
+
+    window.reownOpenModal = () => modal.open();
+    window.reownDisconnect = async () => {
+      await modal.disconnect();
+    };
+
+    window.reownSwitchNetwork = async (chainId) => {
+      const target = REOWN_NETWORKS[Number(chainId)];
+      if (!target) return;
+      try {
+        await modal.switchNetwork(target);
+      } catch (err) {
+        window.logGame?.(`Reown network switch failed: ${err.message || err}`, true);
+      }
+    };
+
+    window.getReownEthersSigner = async () => {
+      const walletProvider = modal.getWalletProvider?.();
+      if (!walletProvider) return null;
+      const browserProvider = new ethers.BrowserProvider(walletProvider);
+      return await browserProvider.getSigner();
+    };
+
+    modal.subscribeAccount(async (state) => {
+      await window.onReownAccountChange?.(state);
+    });
+
+    modal.subscribeNetwork(async (netState) => {
+      if (netState?.chainId && REOWN_NETWORKS[Number(netState.chainId)]) {
+        await window.onReownNetworkChange?.(Number(netState.chainId));
+      }
+    });
+  </script>
   <style>
     body {
       background: #020617;
@@ -87,12 +148,12 @@
 </head>
 <body>
   <div class="shell">
-    <!-- HEADER & WALLET BAR -->
+    <!-- HEADER & REOWN WALLET BAR -->
     <header class="card flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
       <div>
         <h1 class="text-xl font-bold text-emerald-400">ROTON RRTR Game Console</h1>
         <p class="text-xs text-slate-400 mt-1">
-          Dice · 5-Card Draw Video Poker · RRTR Competitions · BSC (56) &amp; Polygon (137)
+          Dice · 5-Card Draw Video Poker · RRTR Competitions · Reown AppKit · BSC (56) &amp; Polygon (137)
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -100,11 +161,12 @@
           <option value="56">BSC (56) · RRTR</option>
           <option value="137">Polygon (137) · RRTR</option>
         </select>
-        <select id="play-mode-select" onchange="updateModeBadge()">
+        <select id="play-mode-select">
           <option value="practice">Practice Mode (Free Chips)</option>
           <option value="onchain">Live On-Chain RRTR</option>
         </select>
-        <button id="btn-connect-wallet" class="btn btn-emerald" onclick="connectInjectedWallet()">Connect Web3 Wallet</button>
+        <button id="btn-connect-wallet" class="btn btn-emerald" onclick="connectReownWallet()">Connect Wallet</button>
+        <button id="btn-disconnect-wallet" class="btn btn-danger" style="display:none;" onclick="disconnectReownWallet()">Disconnect</button>
       </div>
     </header>
 
@@ -113,7 +175,7 @@
       <div class="card !mb-0">
         <div class="text-slate-400">Active Player</div>
         <div id="player-addr-label" class="text-sm font-bold text-sky-300 mt-1 truncate">Not Connected</div>
-        <div id="wallet-source-label" class="text-[11px] text-slate-500 mt-0.5">Checking saved wallet...</div>
+        <div id="wallet-source-label" class="text-[11px] text-slate-500 mt-0.5">Reown AppKit ready</div>
       </div>
       <div class="card !mb-0">
         <div class="text-slate-400">On-Chain RRTR Balance</div>
@@ -201,7 +263,6 @@
         </div>
       </div>
 
-      <!-- PAYTABLE -->
       <div class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-1.5 text-[11px] font-mono text-center">
         <div class="p-1.5 rounded bg-slate-950 border border-slate-800">Royal<br><strong class="text-amber-300">250x</strong></div>
         <div class="p-1.5 rounded bg-slate-950 border border-slate-800">Str Flush<br><strong class="text-amber-300">50x</strong></div>
@@ -214,7 +275,6 @@
         <div class="p-1.5 rounded bg-slate-950 border border-slate-800">Jacks+<br><strong class="text-sky-300">1x</strong></div>
       </div>
 
-      <!-- 5 CARDS DISPLAY -->
       <div id="poker-hand-container" class="flex flex-wrap justify-center gap-3 py-4 bg-slate-950 rounded-xl border border-slate-800 min-h-[180px] items-center">
         <div class="text-xs font-mono text-slate-500">Click "Deal 5 Cards" to start a hand with RRTR</div>
       </div>
@@ -269,7 +329,7 @@
         <button class="btn btn-secondary !py-1 !px-2 text-[11px]" onclick="document.getElementById('game-log').innerHTML=''">Clear</button>
       </div>
       <div id="game-log" class="bg-slate-950 border border-slate-800 rounded-lg p-2.5 h-32 overflow-y-auto font-mono text-xs text-emerald-400">
-        <div>[CONSOLE] RRTR Game Console initialized. Ready for Dice, Video Poker &amp; Competitions.</div>
+        <div>[CONSOLE] RRTR Game Console initialized with Reown AppKit.</div>
       </div>
     </div>
   </div>
@@ -279,14 +339,12 @@
       56: {
         name: "BSC",
         rpc: "https://bsc-rpc.publicnode.com",
-        rrtr: "0xE7c921e2f78a9BCA5e959acf4517501F426BfE30",
-        explorer: "https://bscscan.com/tx/"
+        rrtr: "0xE7c921e2f78a9BCA5e959acf4517501F426BfE30"
       },
       137: {
         name: "Polygon",
         rpc: "https://polygon-bor-rpc.publicnode.com",
-        rrtr: "0x41f00afb06cce7A7F5916f4BCe88AFe3F32A22C2",
-        explorer: "https://polygonscan.com/tx/"
+        rrtr: "0x41f00afb06cce7A7F5916f4BCe88AFe3F32A22C2"
       }
     };
 
@@ -299,18 +357,17 @@
     let activeChainId = 56;
     let playerAddress = null;
     let activeSigner = null;
+    let isReownConnected = false;
     let rrtrDecimals = 18;
     let practiceBalance = 1000.0;
     let sessionNet = 0.0;
 
-    // Poker state
     let pokerDeck = [];
     let pokerHand = [];
     let pokerHeld = [false, false, false, false, false];
-    let pokerStage = "idle"; // idle | dealt
+    let pokerStage = "idle";
     let activePokerBet = 10;
 
-    // Competitions state
     let joinedCompId = null;
     const competitions = [
       {
@@ -347,6 +404,7 @@
       box.appendChild(div);
       box.scrollTop = box.scrollHeight;
     }
+    window.logGame = logGame;
 
     function switchTab(tab) {
       ["dice", "poker", "comp"].forEach(t => {
@@ -364,6 +422,7 @@
     }
 
     async function loadSavedRotonWallet() {
+      if (isReownConnected) return true;
       try {
         const raw = localStorage.getItem("roton_saved_wallets_v1");
         if (!raw) return false;
@@ -377,7 +436,7 @@
         activeSigner = inst.connect(provider);
         playerAddress = inst.address;
         document.getElementById("player-addr-label").textContent = `${playerAddress.slice(0, 6)}...${playerAddress.slice(-4)}`;
-        document.getElementById("wallet-source-label").textContent = `Loaded Roton Wallet (${w.label})`;
+        document.getElementById("wallet-source-label").textContent = `Saved Roton Wallet (${w.label})`;
         await refreshRrtrBalance();
         return true;
       } catch (_) {
@@ -385,32 +444,61 @@
       }
     }
 
-    async function connectInjectedWallet() {
-      if (!window.ethereum) {
-        logGame("No browser extension wallet detected. Using Practice Mode or saved Roton wallet.", true);
-        return;
-      }
-      try {
-        const browserProvider = new ethers.BrowserProvider(window.ethereum);
-        await browserProvider.send("eth_requestAccounts", []);
-        activeSigner = await browserProvider.getSigner();
-        playerAddress = await activeSigner.getAddress();
-        document.getElementById("player-addr-label").textContent = `${playerAddress.slice(0, 6)}...${playerAddress.slice(-4)}`;
-        document.getElementById("wallet-source-label").textContent = "Connected via Web3 Provider";
-        await refreshRrtrBalance();
-        logGame(`Connected wallet ${playerAddress}`);
-      } catch (err) {
-        logGame(`Wallet connect failed: ${err.message || err}`, true);
-      }
+    function connectReownWallet() {
+      window.reownOpenModal?.();
     }
+
+    async function disconnectReownWallet() {
+      await window.reownDisconnect?.();
+    }
+
+    window.onReownAccountChange = async function (state) {
+      const connBtn = document.getElementById("btn-connect-wallet");
+      const discBtn = document.getElementById("btn-disconnect-wallet");
+
+      if (state?.isConnected && state?.address) {
+        isReownConnected = true;
+        playerAddress = state.address;
+        activeSigner = await window.getReownEthersSigner?.();
+        connBtn.textContent = `${playerAddress.slice(0, 6)}...${playerAddress.slice(-4)}`;
+        connBtn.className = "btn btn-secondary";
+        discBtn.style.display = "inline-flex";
+        document.getElementById("player-addr-label").textContent = `${playerAddress.slice(0, 6)}...${playerAddress.slice(-4)}`;
+        document.getElementById("wallet-source-label").textContent = "Connected via Reown AppKit";
+        await refreshRrtrBalance();
+        logGame(`Reown wallet connected: ${playerAddress}`);
+      } else {
+        isReownConnected = false;
+        activeSigner = null;
+        playerAddress = null;
+        connBtn.textContent = "Connect Wallet";
+        connBtn.className = "btn btn-emerald";
+        discBtn.style.display = "none";
+        document.getElementById("player-addr-label").textContent = "Not Connected";
+        document.getElementById("rrtr-balance-label").textContent = "0.0000 RRTR";
+        await loadSavedRotonWallet();
+      }
+    };
+
+    window.onReownNetworkChange = async function (chainId) {
+      if (!RRTR_CONFIG[chainId]) return;
+      activeChainId = chainId;
+      document.getElementById("chain-select").value = String(chainId);
+      if (isReownConnected) {
+        activeSigner = await window.getReownEthersSigner?.();
+      }
+      await refreshRrtrBalance();
+    };
 
     async function switchGameChain() {
       activeChainId = Number(document.getElementById("chain-select").value);
       const cfg = RRTR_CONFIG[activeChainId];
       document.getElementById("rrtr-contract-label").textContent = `${cfg.rrtr.slice(0, 8)}...${cfg.rrtr.slice(-4)}`;
-      if (activeSigner && activeSigner.privateKey) {
-        const provider = new ethers.JsonRpcProvider(cfg.rpc);
-        activeSigner = new ethers.Wallet(activeSigner.privateKey, provider);
+      if (isReownConnected) {
+        await window.reownSwitchNetwork?.(activeChainId);
+        activeSigner = await window.getReownEthersSigner?.();
+      } else if (activeSigner?.privateKey) {
+        activeSigner = new ethers.Wallet(activeSigner.privateKey, new ethers.JsonRpcProvider(cfg.rpc));
       }
       await refreshRrtrBalance();
     }
@@ -425,12 +513,11 @@
         rrtrDecimals = Number(await c.decimals());
         const bal = await c.balanceOf(playerAddress);
         document.getElementById("rrtr-balance-label").textContent = `${Number(ethers.formatUnits(bal, rrtrDecimals)).toFixed(4)} RRTR`;
-      } catch (err) {
+      } catch (_) {
         document.getElementById("rrtr-balance-label").textContent = "RPC Offline";
       }
     }
 
-    // Handles either Practice Chips or Real On-Chain RRTR Transfer
     async function debitBetAmount(amountRrtr, reasonLabel) {
       const mode = document.getElementById("play-mode-select").value;
       if (mode === "practice") {
@@ -443,9 +530,8 @@
         return "practice-tx";
       }
 
-      // Live On-Chain RRTR mode
       if (!activeSigner || !playerAddress) {
-        throw new Error("Connect or import a wallet first for Live On-Chain RRTR mode.");
+        throw new Error("Connect a wallet via Reown first for Live On-Chain RRTR mode.");
       }
       const treasury = document.getElementById("treasury-addr-input").value.trim();
       if (!ethers.isAddress(treasury)) {
@@ -454,7 +540,9 @@
       const cfg = RRTR_CONFIG[activeChainId];
       const rrtrContract = new ethers.Contract(cfg.rrtr, ERC20_ABI, activeSigner);
       const weiAmt = ethers.parseUnits(String(amountRrtr), rrtrDecimals);
-      const bal = await rrtrContract.balanceOf(playerAddress);
+      const pub = new ethers.JsonRpcProvider(cfg.rpc);
+      const readContract = new ethers.Contract(cfg.rrtr, ERC20_ABI, pub);
+      const bal = await readContract.balanceOf(playerAddress);
       if (bal < weiAmt) {
         throw new Error(`Insufficient on-chain RRTR balance on ${cfg.name}.`);
       }
@@ -760,10 +848,7 @@
       updateDicePayoutPreview();
       updateBalancesUi();
       renderCompetitions();
-      const loaded = await loadSavedRotonWallet();
-      if (!loaded) {
-        document.getElementById("wallet-source-label").textContent = "Practice Mode ready or click Connect";
-      }
+      await loadSavedRotonWallet();
     });
   </script>
 </body>
