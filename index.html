@@ -178,7 +178,7 @@
       <div class="card !mb-0">
         <div class="text-slate-400">Player Nickname</div>
         <div id="active-nickname-label" class="text-sm font-bold text-sky-300 mt-1 truncate">GuestPlayer</div>
-        <div id="player-addr-label" class="text-[10px] text-slate-500 mt-0.5 truncate">Wallet: Optional for RR play</div>
+        <div id="player-addr-label" class="text-[10px] text-slate-500 mt-0.5 truncate">Wallet: Connect via modal</div>
       </div>
       <div class="card !mb-0">
         <div class="text-slate-400">Active RR Balance</div>
@@ -186,12 +186,15 @@
         <div id="rr-source-label" class="text-[10px] text-slate-500 mt-0.5">1 USDT = 100 RR</div>
       </div>
       <div class="card !mb-0">
-        <div class="text-slate-400">Deposit USDT → Credit RR</div>
-        <div class="flex gap-1.5 mt-1">
-          <input id="usdt-deposit-input" type="number" min="0.1" step="0.5" value="1" class="w-20 text-xs" oninput="updateDepositPreview()" />
-          <button class="btn btn-emerald !py-1.5 !px-2.5 text-xs flex-1" onclick="depositUsdtForRr()">+ Deposit</button>
+        <div class="flex justify-between items-center text-slate-400">
+          <span>Deposit USDT → RR</span>
+          <span id="wallet-usdt-balance-label" class="text-emerald-400 font-bold">Wallet USDT: —</span>
         </div>
-        <div id="deposit-rr-preview" class="text-[10px] text-amber-300 mt-1">Credits +100.00 RR</div>
+        <div class="flex gap-1.5 mt-1">
+          <input id="usdt-deposit-input" type="number" min="0.01" step="0.1" value="0.1" class="w-20 text-xs" oninput="updateDepositPreview()" />
+          <button id="btn-deposit-rr" class="btn btn-emerald !py-1.5 !px-2.5 text-xs flex-1" onclick="depositUsdtForRr()">+ Deposit</button>
+        </div>
+        <div id="deposit-rr-preview" class="text-[10px] text-amber-300 mt-1">Credits +10.00 RR</div>
       </div>
       <div class="card !mb-0">
         <div class="text-slate-400">Withdraw RR → Payout</div>
@@ -200,7 +203,7 @@
           <button class="btn btn-amber !py-1.5 !px-2.5 text-xs" onclick="requestWithdrawal()">Queue</button>
           <button class="btn btn-secondary !py-1.5 !px-2 text-xs" onclick="triggerPayout()">Payout</button>
         </div>
-        <div id="treasury-row" class="text-[10px] text-slate-500 mt-1">Escrow: <input id="treasury-addr-input" type="text" value="0x000000000000000000000000000000000000dEaD" class="!py-0.5 !px-1 text-[10px] w-36" /></div>
+        <div id="treasury-row" class="text-[10px] text-slate-500 mt-1">Treasury: <input id="treasury-addr-input" type="text" value="0xFC3e365bcF89Da6c7759831c3b57353aD1A112Dc" class="!py-0.5 !px-1 text-[10px] w-36" /></div>
       </div>
     </div>
 
@@ -212,7 +215,7 @@
       <button id="nav-flip" class="btn btn-secondary" onclick="switchTab('flip')">🪙 Coin Flip</button>
       <button id="nav-mines" class="btn btn-secondary" onclick="switchTab('mines')">💣 Mines</button>
       <button id="nav-comp" class="btn btn-secondary" onclick="switchTab('comp')">🏆 5-Seat Competitions</button>
-      <button class="btn btn-secondary ml-auto text-xs" onclick="syncBackendState()">↻ Sync DB</button>
+      <button class="btn btn-secondary ml-auto text-xs" onclick="syncBackendState(true)">↻ Sync DB</button>
     </div>
 
     <!-- ==================== TAB 1: 5-SEAT OVAL POKER TABLE ==================== -->
@@ -372,11 +375,19 @@
   </div>
 
   <script>
-    const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-free.app URL
+    const API_BASE = "https://roton.store";
     const USDT_TO_RR = 100;
-    const RRTR_CONFIG = {
-      56: { name: "BSC", rpc: "https://bsc-rpc.publicnode.com", rrtr: "0xE7c921e2f78a9BCA5e959acf4517501F426BfE30" },
-      137: { name: "Polygon", rpc: "https://polygon-bor-rpc.publicnode.com", rrtr: "0x41f00afb06cce7A7F5916f4BCe88AFe3F32A22C2" }
+    const USDT_CONFIG = {
+      56: {
+        name: "BSC",
+        rpc: "https://bsc-rpc.publicnode.com",
+        usdt: "0x55d398326f99059fF775485246999027B3197955"
+      },
+      137: {
+        name: "Polygon",
+        rpc: "https://polygon-bor-rpc.publicnode.com",
+        usdt: "0xc2132D05D31c914a87C6611C10748AEb04B58e8F"
+      }
     };
     const ERC20_ABI = [
       "function balanceOf(address) view returns (uint256)",
@@ -387,12 +398,12 @@
 
     let activeChainId = 56;
     let playerAddress = null;
-    let activeSigner = null;
     let isReownConnected = false;
-    let rrtrDecimals = 18;
     let rrBalance = 1000.0;
     let nickname = localStorage.getItem("roton_nickname") || "GuestPlayer";
     let joinedCompId = null;
+    let lastSyncTs = 0;
+    let walletUsdtFormatted = null;
 
     let extraSeatedPlayers = ["Maya"];
 
@@ -417,7 +428,40 @@
       document.getElementById("rr-balance-label").textContent = `${rrBalance.toFixed(2)} RR`;
       document.getElementById("player-addr-label").textContent = playerAddress
         ? `Wallet: ${playerAddress.slice(0, 6)}...${playerAddress.slice(-4)}`
-        : "Wallet: Optional for RR play";
+        : "Wallet: Connect via modal";
+      document.getElementById("wallet-usdt-balance-label").textContent =
+        isReownConnected && walletUsdtFormatted !== null
+          ? `Wallet USDT: ${walletUsdtFormatted}`
+          : "Wallet USDT: —";
+    }
+
+    async function readUsdtBalanceRaw(address, chainId) {
+      const cfg = USDT_CONFIG[chainId] || USDT_CONFIG[56];
+      const pub = new ethers.JsonRpcProvider(cfg.rpc, chainId, { staticNetwork: true });
+      const contract = new ethers.Contract(cfg.usdt, ERC20_ABI, pub);
+      const decimals = Number(await contract.decimals());
+      const raw = await contract.balanceOf(address);
+      return { raw, decimals, formatted: ethers.formatUnits(raw, decimals) };
+    }
+
+    async function refreshWalletUsdtBalance() {
+      if (!isReownConnected || !playerAddress) {
+        walletUsdtFormatted = null;
+        updateHeaderUi();
+        return null;
+      }
+      try {
+        const info = await readUsdtBalanceRaw(playerAddress, activeChainId);
+        const num = Number(info.formatted);
+        walletUsdtFormatted = Number.isFinite(num) ? num.toFixed(2) : info.formatted;
+        updateHeaderUi();
+        return info;
+      } catch (err) {
+        walletUsdtFormatted = "Err";
+        updateHeaderUi();
+        logGame(`Could not read USDT balance: ${err.message || err}`, true);
+        return null;
+      }
     }
 
     function updateDepositPreview() {
@@ -452,7 +496,10 @@
       }
     }
 
-    async function syncBackendState() {
+    async function syncBackendState(force = false) {
+      const now = Date.now();
+      if (!force && now - lastSyncTs < 3000) return;
+      lastSyncTs = now;
       try {
         const q = playerAddress ? `?wallet=${encodeURIComponent(playerAddress)}` : "";
         const res = await fetch(`${API_BASE}/rotongames${q}`);
@@ -475,46 +522,78 @@
 
     async function depositUsdtForRr() {
       const usdt = parseFloat(document.getElementById("usdt-deposit-input").value || "0");
-      if (!usdt || usdt <= 0) return;
-      const rrCredit = usdt * USDT_TO_RR;
-      let txHash = null;
-
-      if (isReownConnected && activeSigner && playerAddress) {
-        const treasury = document.getElementById("treasury-addr-input").value.trim();
-        if (ethers.isAddress(treasury)) {
-          try {
-            const cfg = RRTR_CONFIG[activeChainId];
-            const c = new ethers.Contract(cfg.rrtr, ERC20_ABI, activeSigner);
-            rrtrDecimals = Number(await c.decimals());
-            const tx = await c.transfer(treasury, ethers.parseUnits(String(rrCredit), rrtrDecimals));
-            txHash = tx.hash;
-            await tx.wait();
-          } catch (err) {
-            logGame(`Transfer note (${err.message || err}); crediting RR.`);
-          }
-        }
+      if (!usdt || usdt <= 0) {
+        logGame("Enter a valid USDT deposit amount.", true);
+        return;
       }
 
-      rrBalance += rrCredit;
-      updateHeaderUi();
+      const treasury = document.getElementById("treasury-addr-input").value.trim();
+      if (!ethers.isAddress(treasury)) {
+        logGame("Enter a valid treasury 0x address.", true);
+        return;
+      }
 
-      if (playerAddress) {
+      const signer = await window.getReownEthersSigner?.();
+      if (!signer) {
+        logGame("Connect wallet via modal first.", true);
+        window.reownOpenModal?.();
+        return;
+      }
+
+      const btn = document.getElementById("btn-deposit-rr");
+      btn.disabled = true;
+
+      try {
+        const senderAddr = await signer.getAddress();
+        const cfg = USDT_CONFIG[activeChainId] || USDT_CONFIG[56];
+        const beforeInfo = await readUsdtBalanceRaw(senderAddr, activeChainId);
+        const rawAmount = ethers.parseUnits(String(usdt), beforeInfo.decimals);
+
+        if (beforeInfo.raw < rawAmount) {
+          logGame(`Insufficient USDT: wallet has ${Number(beforeInfo.formatted).toFixed(2)} USDT, need ${usdt} USDT.`, true);
+          return;
+        }
+
+        const writeContract = new ethers.Contract(cfg.usdt, ERC20_ABI, signer);
+        const tx = await writeContract.transfer(ethers.getAddress(treasury), rawAmount);
+        logGame(`Tx sent (${tx.hash}) — waiting for confirmation...`);
+        await tx.wait();
+
+        const afterInfo = await readUsdtBalanceRaw(senderAddr, activeChainId);
+        const afterNum = Number(afterInfo.formatted);
+        walletUsdtFormatted = Number.isFinite(afterNum) ? afterNum.toFixed(2) : afterInfo.formatted;
+
+        if (afterInfo.raw >= beforeInfo.raw) {
+          updateHeaderUi();
+          logGame("Deposit aborted: wallet USDT balance did not decrease after transaction.", true);
+          return;
+        }
+
+        const rrCredit = usdt * USDT_TO_RR;
+        rrBalance += rrCredit;
+        updateHeaderUi();
+
         try {
           await fetch(`${API_BASE}/rotongames/deposit`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              wallet_address: playerAddress,
+              wallet_address: senderAddr,
               nickname,
               chain_id: activeChainId,
               usdt_amount: usdt,
               chips_delta: rrCredit,
-              tx_hash: txHash
+              tx_hash: tx.hash
             })
           });
         } catch (_) {}
+
+        logGame(`Deposit confirmed (USDT reduced: ${Number(beforeInfo.formatted).toFixed(2)} → ${walletUsdtFormatted}) · +${rrCredit.toFixed(2)} RR credited.`);
+      } catch (err) {
+        logGame(`Deposit failed: ${err.shortMessage || err.message || err}`, true);
+      } finally {
+        btn.disabled = false;
       }
-      logGame(`Deposited ${usdt} USDT → +${rrCredit.toFixed(2)} RR credited to ${nickname}.`);
     }
 
     async function requestWithdrawal() {
@@ -994,18 +1073,19 @@
       const connBtn = document.getElementById("btn-connect-wallet");
       const discBtn = document.getElementById("btn-disconnect-wallet");
       if (state?.isConnected && state?.address) {
+        const changed = playerAddress !== state.address;
         isReownConnected = true;
         playerAddress = state.address;
-        activeSigner = await window.getReownEthersSigner?.();
         connBtn.textContent = `${playerAddress.slice(0, 6)}...${playerAddress.slice(-4)}`;
         connBtn.className = "btn btn-secondary";
         discBtn.style.display = "inline-flex";
+        await refreshWalletUsdtBalance();
         updateHeaderUi();
-        await syncBackendState();
+        if (changed) await syncBackendState(false);
       } else {
         isReownConnected = false;
-        activeSigner = null;
         playerAddress = null;
+        walletUsdtFormatted = null;
         connBtn.textContent = "Connect Wallet";
         connBtn.className = "btn btn-emerald";
         discBtn.style.display = "none";
@@ -1014,17 +1094,19 @@
     };
 
     window.onReownNetworkChange = async function (chainId) {
-      if (!RRTR_CONFIG[chainId]) return;
+      if (!USDT_CONFIG[chainId]) return;
       activeChainId = chainId;
       document.getElementById("chain-select").value = String(chainId);
-      if (isReownConnected) activeSigner = await window.getReownEthersSigner?.();
+      if (isReownConnected) {
+        await refreshWalletUsdtBalance();
+      }
     };
 
     async function switchGameChain() {
       activeChainId = Number(document.getElementById("chain-select").value);
       if (isReownConnected) {
         await window.reownSwitchNetwork?.(activeChainId);
-        activeSigner = await window.getReownEthersSigner?.();
+        await refreshWalletUsdtBalance();
       }
     }
 
@@ -1035,7 +1117,7 @@
       renderFiveSeatRoster();
       renderCompetitions();
       renderMinesGrid();
-      await syncBackendState();
+      await syncBackendState(false);
     });
   </script>
 </body>
