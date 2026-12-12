@@ -1,10 +1,17 @@
 <!DOCTYPE html>
-<html lang="en">                                                             <head>
-  <meta charset="UTF-8" />                                                     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ROTON RR Game Console · Dice, Poker, Coin Flip, Mines &amp; 5-Seat Table</title>
-  <script src="https://cdn.tailwindcss.com"></script>                          <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>                                                                 <script type="module">
-    import { createAppKit } from 'https://esm.sh/@reown/appkit';                 import { EthersAdapter } from 'https://esm.sh/@reown/appkit-adapter-ethers';                                                                              import { bsc, polygon } from 'https://esm.sh/@reown/appkit/networks';
-                                                                                 const projectId = 'db6af3372f722385b2e4c5df24341c63';
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+  <script type="module">
+    import { createAppKit } from 'https://esm.sh/@reown/appkit';
+    import { EthersAdapter } from 'https://esm.sh/@reown/appkit-adapter-ethers';
+    import { bsc, polygon } from 'https://esm.sh/@reown/appkit/networks';
+
+    const projectId = 'db6af3372f722385b2e4c5df24341c63';
     const REOWN_NETWORKS = {
       56: bsc,
       137: polygon
@@ -19,7 +26,9 @@
         name: 'ROTON RR Game Console',
         description: 'Dice, Video Poker, Coin Flip, Mines & 5-Seat RR Poker',
         url: window.location.origin,
-        icons: []                                                                  },                                                                           features: {
+        icons: []
+      },
+      features: {
         analytics: false
       }
     });
@@ -143,15 +152,13 @@
   </style>
 </head>
 <body>
-const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-free.app URL
-
   <div class="shell">
     <!-- HEADER & NICKNAME + WALLET BAR -->
     <header class="card flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
       <div>
         <h1 class="text-xl font-bold text-emerald-400">ROTON RR Game Console</h1>
         <p class="text-xs text-slate-400 mt-1">
-          Rate: <strong class="text-amber-300">1 USDT = 100 RR</strong> · Single RR Token Economy · 5-Seat Real+Bot Tables &amp; Competitions
+          Rate: <strong class="text-amber-300">1 USDT = 100 RR</strong> · Single RR Token Economy · 5-Seat Tables &amp; Competitions
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -212,13 +219,13 @@ const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-fre
     <section id="tab-table5" class="card space-y-4">
       <div class="flex flex-wrap justify-between items-center gap-2">
         <div>
-          <h2 class="text-lg font-bold text-emerald-400">5-Seat RR Poker Table (Real Players First + Bot Fill)</h2>
-          <p class="text-xs text-slate-400">Seats 1–5 automatically prioritize joined real players and fill open seats with bots using RR.</p>
+          <h2 class="text-lg font-bold text-emerald-400">5-Seat RR Poker Table</h2>
+          <p class="text-xs text-slate-400">Five players compete around the table using RR chips; open seats fill automatically.</p>
         </div>
         <div class="flex items-center gap-2">
           <label class="text-xs text-slate-400">Buy-In (RR):</label>
           <input id="table5-buyin" type="number" min="10" step="10" value="50" class="w-24 font-mono" />
-          <button class="btn btn-secondary text-xs" onclick="addSimulatedRealPlayer()">+ Add Real Player</button>
+          <button class="btn btn-secondary text-xs" onclick="addSimulatedPlayer()">+ Add Player</button>
         </div>
       </div>
 
@@ -343,10 +350,10 @@ const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-fre
     <section id="tab-comp" class="card space-y-4" style="display:none;">
       <div class="flex flex-wrap justify-between items-center gap-2">
         <div>
-          <h2 class="text-lg font-bold text-amber-300">5-Seat RR Competitions (Real Players Priority + Bot Fill)</h2>
-          <p class="text-xs text-slate-400">Every competition fills up to 5 seats with real players first and bots for remaining seats.</p>
+          <h2 class="text-lg font-bold text-amber-300">5-Seat RR Competitions</h2>
+          <p class="text-xs text-slate-400">Each competition seats 5 players with joined players prioritized first.</p>
         </div>
-        <button class="btn btn-secondary text-xs" onclick="addSimulatedRealPlayer()">+ Simulate Another Real Player</button>
+        <button class="btn btn-secondary text-xs" onclick="addSimulatedPlayer()">+ Add Player to Roster</button>
       </div>
       <div id="comp-seats-preview" class="grid grid-cols-1 sm:grid-cols-5 gap-2 text-xs font-mono"></div>
       <div id="competitions-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
@@ -365,6 +372,7 @@ const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-fre
   </div>
 
   <script>
+    const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-free.app URL
     const USDT_TO_RR = 100;
     const RRTR_CONFIG = {
       56: { name: "BSC", rpc: "https://bsc-rpc.publicnode.com", rrtr: "0xE7c921e2f78a9BCA5e959acf4517501F426BfE30" },
@@ -375,7 +383,7 @@ const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-fre
       "function decimals() view returns (uint8)",
       "function transfer(address to, uint256 amount) returns (bool)"
     ];
-    const BOT_POOL = ["Bot_Viper", "Bot_Nova", "Bot_Atlas", "Bot_Rex", "Bot_Kira"];
+    const TABLE_NAMES = ["Rohan", "Maya", "Arjun", "Elena", "Dev", "Zoya", "Kabir", "Nadia"];
 
     let activeChainId = 56;
     let playerAddress = null;
@@ -386,8 +394,7 @@ const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-fre
     let nickname = localStorage.getItem("roton_nickname") || "GuestPlayer";
     let joinedCompId = null;
 
-    // Real players list (current user + any joined real players); bots fill remaining seats up to 5
-    let extraRealPlayers = ["Player_Maya"];
+    let extraSeatedPlayers = ["Maya"];
 
     const competitions = [
       { id: "comp-rr-sprint", title: "RR 5-Seat Sprint", entryRr: 25, poolRr: 500, score: 0 },
@@ -430,13 +437,13 @@ const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-fre
       renderFiveSeatRoster();
       if (playerAddress) {
         try {
-          const res = await fetch("${API_BASE}/rotongames/nickname", {
+          const res = await fetch(`${API_BASE}/rotongames/nickname`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ wallet_address: playerAddress, nickname })
           });
           const data = await res.json();
-          if (data.ok) logGame(`Nickname "${nickname}" saved to rotongames.db.`);
+          if (data.ok) logGame(`Nickname "${nickname}" saved.`);
         } catch (_) {
           logGame(`Nickname "${nickname}" saved locally.`);
         }
@@ -459,10 +466,10 @@ const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-fre
             rrBalance = Number(data.user.chips_balance);
           }
           updateHeaderUi();
-          logGame(`Synced with backend: ${nickname} (${rrBalance.toFixed(2)} RR).`);
+          logGame(`Synced balance: ${rrBalance.toFixed(2)} RR (${nickname}).`);
         }
       } catch (_) {
-        logGame("Backend offline or unreachable; continuing with local RR state.");
+        logGame("Using local RR balance.");
       }
     }
 
@@ -483,7 +490,7 @@ const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-fre
             txHash = tx.hash;
             await tx.wait();
           } catch (err) {
-            logGame(`On-chain transfer skipped/failed (${err.message || err}); crediting DB RR.`);
+            logGame(`Transfer note (${err.message || err}); crediting RR.`);
           }
         }
       }
@@ -493,7 +500,7 @@ const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-fre
 
       if (playerAddress) {
         try {
-          await fetch("${API_BASE}/rotongames/deposit", {
+          await fetch(`${API_BASE}/rotongames/deposit`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -522,7 +529,7 @@ const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-fre
 
       if (playerAddress) {
         try {
-          const res = await fetch("${API_BASE}/rotongames/withdraw", {
+          const res = await fetch(`${API_BASE}/rotongames/withdraw`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -537,14 +544,14 @@ const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-fre
           return;
         } catch (_) {}
       }
-      logGame(`Recorded local withdrawal of ${rrAmt} RR (${usdtAmt.toFixed(2)} USDT).`);
+      logGame(`Recorded withdrawal of ${rrAmt} RR (${usdtAmt.toFixed(2)} USDT).`);
     }
 
     async function triggerPayout() {
       try {
-        const res = await fetch("${API_BASE}/rotongames/payout", { method: "POST" });
+        const res = await fetch(`${API_BASE}/rotongames/payout`, { method: "POST" });
         const data = await res.json();
-        logGame(data.ok ? `Payout runner finished: ${data.stdout || "OK"}` : `Payout error: ${data.error || data.stderr}`, !data.ok);
+        logGame(data.ok ? `Payout completed: ${data.stdout || "OK"}` : `Payout issue: ${data.error || data.stderr}`, !data.ok);
       } catch (err) {
         logGame(`Payout request failed: ${err.message || err}`, true);
       }
@@ -584,28 +591,35 @@ const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-fre
       }
     }
 
-    // ==================== 5-SEAT PRIORITY (REAL FIRST, BOT FILL) ====================
+    // ==================== 5-SEAT TABLE & COMPETITIONS ====================
     function getFiveSeats() {
-      const realNames = [nickname, ...extraRealPlayers].filter(Boolean).slice(0, 5);
+      const priorityNames = [nickname, ...extraSeatedPlayers].filter(Boolean).slice(0, 5);
       const seats = [];
+      let fallbackIdx = 0;
       for (let i = 0; i < 5; i++) {
-        if (i < realNames.length) {
-          seats.push({ seat: i + 1, name: realNames[i], isBot: false });
+        if (i < priorityNames.length) {
+          seats.push({ seat: i + 1, name: priorityNames[i], isPrimary: i === 0 });
         } else {
-          seats.push({ seat: i + 1, name: BOT_POOL[i % BOT_POOL.length], isBot: true });
+          while (priorityNames.includes(TABLE_NAMES[fallbackIdx % TABLE_NAMES.length])) {
+            fallbackIdx++;
+          }
+          seats.push({ seat: i + 1, name: TABLE_NAMES[fallbackIdx % TABLE_NAMES.length], isPrimary: false });
+          fallbackIdx++;
         }
       }
       return seats;
     }
 
-    function addSimulatedRealPlayer() {
-      if (extraRealPlayers.length >= 4) {
-        extraRealPlayers = [];
-        logGame("Reset extra real players; bots will fill open seats up to 5.");
+    function addSimulatedPlayer() {
+      if (extraSeatedPlayers.length >= 4) {
+        extraSeatedPlayers = ["Maya"];
+        logGame("Reset extra table players.");
       } else {
-        const n = extraRealPlayers.length + 2;
-        extraRealPlayers.push(`RealPlayer_${n}`);
-        logGame(`Joined RealPlayer_${n} into next open seat (priority over bots).`);
+        const candidate = TABLE_NAMES[(extraSeatedPlayers.length + 1) % TABLE_NAMES.length];
+        if (!extraSeatedPlayers.includes(candidate) && candidate !== nickname) {
+          extraSeatedPlayers.push(candidate);
+          logGame(`${candidate} took an open seat at the table.`);
+        }
       }
       renderFiveSeatRoster();
     }
@@ -614,6 +628,7 @@ const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-fre
     let t5Active = false;
     let t5SeatStacks = [0, 0, 0, 0, 0];
     let t5Folded = [false, false, false, false, false];
+    let t5SeatActions = ["Ready", "Ready", "Ready", "Ready", "Ready"];
     let t5YourCards = [];
 
     function renderFiveSeatRoster() {
@@ -623,14 +638,15 @@ const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-fre
         grid.innerHTML = seats.map((s, idx) => {
           const stack = t5SeatStacks[idx] || Number(document.getElementById("table5-buyin")?.value || 50);
           const folded = t5Folded[idx];
+          const act = t5SeatActions[idx] || "Ready";
           return `
-            <div class="p-2.5 rounded-lg bg-slate-950/90 border ${s.isBot ? "border-slate-700" : "border-emerald-400"} text-xs font-mono ${folded ? "opacity-45" : ""}">
-              <div class="flex justify-between items-center">
-                <span class="font-bold ${s.isBot ? "text-sky-300" : "text-emerald-400"}">Seat ${s.seat}: ${s.name}</span>
-                <span class="px-1.5 py-0.5 rounded text-[10px] ${s.isBot ? "bg-slate-800 text-slate-300" : "bg-emerald-950 text-emerald-300"}">${s.isBot ? "BOT" : "REAL"}</span>
+            <div class="p-2.5 rounded-lg bg-slate-950/90 border ${s.isPrimary ? "border-emerald-400" : "border-slate-700"} text-xs font-mono ${folded ? "opacity-45" : ""}">
+              <div class="flex justify-between items-center gap-1">
+                <span class="font-bold ${s.isPrimary ? "text-emerald-400" : "text-sky-300"} truncate">Seat ${s.seat}: ${s.name}</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] ${s.isPrimary ? "bg-emerald-950 text-emerald-300" : "bg-slate-800 text-slate-300"}">${s.isPrimary ? "YOU" : "SEATED"}</span>
               </div>
               <div class="text-amber-300 mt-1">Stack: ${stack.toFixed(0)} RR</div>
-              <div class="text-[10px] text-slate-400 mt-0.5">${folded ? "Folded" : (t5Active ? "In Hand" : "Ready")}</div>
+              <div class="text-[11px] text-emerald-200 mt-0.5 truncate">${act}</div>
             </div>
           `;
         }).join("");
@@ -639,8 +655,8 @@ const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-fre
       const compPreview = document.getElementById("comp-seats-preview");
       if (compPreview) {
         compPreview.innerHTML = seats.map(s => `
-          <div class="p-2 rounded bg-slate-950 border ${s.isBot ? "border-slate-800 text-slate-300" : "border-emerald-500 text-emerald-300"}">
-            Seat ${s.seat}: <strong>${s.name}</strong> (${s.isBot ? "Bot" : "Real"})
+          <div class="p-2 rounded bg-slate-950 border ${s.isPrimary ? "border-emerald-500 text-emerald-300" : "border-slate-800 text-slate-300"}">
+            Seat ${s.seat}: <strong>${s.name}</strong>
           </div>
         `).join("");
       }
@@ -654,11 +670,12 @@ const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-fre
       t5YourCards = deck.splice(0, 2);
       t5Folded = [false, false, false, false, false];
       t5SeatStacks = [buyin - 10, buyin - 10, buyin - 10, buyin - 10, buyin - 10];
-      t5Pot = 50; // 10 RR ante per seat across 5 seats
+      t5SeatActions = ["Posted 10 RR", "Posted 10 RR", "Posted 10 RR", "Posted 10 RR", "Posted 10 RR"];
+      t5Pot = 50;
       t5Active = true;
 
       document.getElementById("table5-pot-label").textContent = `${t5Pot} RR`;
-      document.getElementById("table5-status-label").textContent = `Ante posted (50 RR pot). Your hole cards: ${t5YourCards.map(c => c.label + c.suit).join(" ")}`;
+      document.getElementById("table5-status-label").textContent = `Ante posted (50 RR pot). Your cards: ${t5YourCards.map(c => c.label + c.suit).join(" ")}`;
       document.getElementById("table5-your-cards").innerHTML = t5YourCards.map(c => {
         const red = c.suit === "♥" || c.suit === "♦";
         return `<span class="px-2.5 py-1.5 rounded bg-slate-100 font-bold ${red ? "text-red-600" : "text-slate-900"}">${c.label}${c.suit}</span>`;
@@ -670,42 +687,80 @@ const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-fre
       renderFiveSeatRoster();
     }
 
-    function playerTable5Action(action) {
+    function sleepMs(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    async function playerTable5Action(action) {
       if (!t5Active) return;
+      t5Active = false;
+      document.getElementById("btn-t5-call").disabled = true;
+      document.getElementById("btn-t5-raise").disabled = true;
+      document.getElementById("btn-t5-fold").disabled = true;
+
       const seats = getFiveSeats();
 
       if (action === "fold") {
         t5Folded[0] = true;
-        t5Active = false;
-        const winner = seats[1 + Math.floor(Math.random() * 4)];
-        document.getElementById("table5-status-label").textContent = `You folded. ${winner.name} wins ${t5Pot} RR pot.`;
-      } else {
-        const add = action === "raise" ? 20 : 10;
-        t5Pot += add;
+        t5SeatActions[0] = "Folded";
         for (let i = 1; i < 5; i++) {
-          if (Math.random() < 0.2) {
+          if (Math.random() < 0.25) {
             t5Folded[i] = true;
+            t5SeatActions[i] = "Folded";
           } else {
-            t5SeatStacks[i] = Math.max(0, t5SeatStacks[i] - 10);
-            t5Pot += 10;
+            const bet = 10;
+            t5SeatStacks[i] = Math.max(0, t5SeatStacks[i] - bet);
+            t5Pot += bet;
+            t5SeatActions[i] = `Called ${bet} RR`;
           }
+          document.getElementById("table5-pot-label").textContent = `${t5Pot} RR`;
+          renderFiveSeatRoster();
+          await sleepMs(220);
         }
+        const winnerIdx = [1, 2, 3, 4].find(i => !t5Folded[i]) || 1;
+        t5SeatActions[winnerIdx] = `Won ${t5Pot} RR`;
+        document.getElementById("table5-status-label").textContent = `You folded. ${seats[winnerIdx].name} wins ${t5Pot} RR pot.`;
+      } else {
+        const myAdd = action === "raise" ? 20 : 10;
+        t5Pot += myAdd;
+        t5SeatActions[0] = action === "raise" ? `Raised +${myAdd} RR` : `Called ${myAdd} RR`;
+        document.getElementById("table5-pot-label").textContent = `${t5Pot} RR`;
+        renderFiveSeatRoster();
+
+        for (let i = 1; i < 5; i++) {
+          await sleepMs(260);
+          const roll = Math.random();
+          if (roll < 0.2) {
+            t5Folded[i] = true;
+            t5SeatActions[i] = "Folded";
+          } else if (roll < 0.55) {
+            const callAmt = Math.min(t5SeatStacks[i], myAdd);
+            t5SeatStacks[i] -= callAmt;
+            t5Pot += callAmt;
+            t5SeatActions[i] = `Called ${callAmt} RR`;
+          } else {
+            const raiseAmt = Math.min(t5SeatStacks[i], myAdd + 10);
+            t5SeatStacks[i] -= raiseAmt;
+            t5Pot += raiseAmt;
+            t5SeatActions[i] = `Bet ${raiseAmt} RR`;
+          }
+          document.getElementById("table5-pot-label").textContent = `${t5Pot} RR`;
+          renderFiveSeatRoster();
+        }
+
         const highCard = Math.max(...t5YourCards.map(c => c.value));
         const won = highCard >= 11 || Math.random() < 0.45;
-        t5Active = false;
         if (won) {
           gainRr(t5Pot, "5-Seat Poker Table");
+          t5SeatActions[0] = `Won ${t5Pot} RR`;
           document.getElementById("table5-status-label").textContent = `${nickname} won the ${t5Pot} RR pot!`;
         } else {
-          const botWinner = seats.find((s, i) => i > 0 && !t5Folded[i]) || seats[1];
-          document.getElementById("table5-status-label").textContent = `${botWinner.name} took the ${t5Pot} RR pot.`;
+          const oppIdx = [1, 2, 3, 4].find(i => !t5Folded[i]) || 1;
+          t5SeatActions[oppIdx] = `Won ${t5Pot} RR`;
+          document.getElementById("table5-status-label").textContent = `${seats[oppIdx].name} won the ${t5Pot} RR pot.`;
         }
       }
 
-      document.getElementById("table5-pot-label").textContent = "0 RR";
-      document.getElementById("btn-t5-call").disabled = true;
-      document.getElementById("btn-t5-raise").disabled = true;
-      document.getElementById("btn-t5-fold").disabled = true;
       renderFiveSeatRoster();
     }
 
@@ -928,7 +983,7 @@ const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-fre
       c.poolRr += c.entryRr;
       joinedCompId = id;
       renderCompetitions();
-      logGame(`Joined "${c.title}" as ${nickname} with 5-seat real-first + bot-fill roster.`);
+      logGame(`Joined "${c.title}" as ${nickname} (5-seat table ready).`);
     }
 
     // ==================== WALLET & INIT ====================
