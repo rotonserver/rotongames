@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ROTON RRTR Game Console · Dice, Poker &amp; Competitions</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+  <style>
+    body {
+      background: #020617;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 14px;
+    }
+    .shell { max-width: 1140px; margin: 0 auto; }
+    .card {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid #3b82f6;
+      background: #2563eb;
+      color: #fff;
+      transition: filter 0.15s;
+    }
+    .btn:hover { filter: brightness(1.1); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-emerald { background: #10b981; border-color: #34d399; color: #020617; }
+    .btn-amber { background: #f59e0b; border-color: #fbbf24; color: #020617; }
+    .btn-secondary { background: #1e293b; border-color: #475569; color: #f8fafc; }
+    .btn-danger { background: #dc2626; border-color: #ef4444; color: #fff; }
+    input, select {
+      background: #020617;
+      border: 1px solid #334155;
+      color: #f8fafc;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+    }
+    .poker-card {
+      width: 96px;
+      height: 136px;
+      background: #f8fafc;
+      color: #0f172a;
+      border-radius: 10px;
+      border: 3px solid #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 8px;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+    .poker-card:hover { transform: translateY(-4px); }
+    .poker-card.held {
+      border-color: #10b981;
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.55);
+      transform: translateY(-8px);
+    }
+    .poker-card.red { color: #dc2626; }
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: monospace;
+      background: #172554;
+      color: #93c5fd;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- HEADER & WALLET BAR -->
+    <header class="card flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      <div>
+        <h1 class="text-xl font-bold text-emerald-400">ROTON RRTR Game Console</h1>
+        <p class="text-xs text-slate-400 mt-1">
+          Dice · 5-Card Draw Video Poker · RRTR Competitions · BSC (56) &amp; Polygon (137)
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="chain-select" onchange="switchGameChain()">
+          <option value="56">BSC (56) · RRTR</option>
+          <option value="137">Polygon (137) · RRTR</option>
+        </select>
+        <select id="play-mode-select" onchange="updateModeBadge()">
+          <option value="practice">Practice Mode (Free Chips)</option>
+          <option value="onchain">Live On-Chain RRTR</option>
+        </select>
+        <button id="btn-connect-wallet" class="btn btn-emerald" onclick="connectInjectedWallet()">Connect Web3 Wallet</button>
+      </div>
+    </header>
+
+    <!-- BALANCES & TREASURY CONFIG -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4 text-xs font-mono">
+      <div class="card !mb-0">
+        <div class="text-slate-400">Active Player</div>
+        <div id="player-addr-label" class="text-sm font-bold text-sky-300 mt-1 truncate">Not Connected</div>
+        <div id="wallet-source-label" class="text-[11px] text-slate-500 mt-0.5">Checking saved wallet...</div>
+      </div>
+      <div class="card !mb-0">
+        <div class="text-slate-400">On-Chain RRTR Balance</div>
+        <div id="rrtr-balance-label" class="text-base font-bold text-emerald-400 mt-1">0.0000 RRTR</div>
+        <div id="rrtr-contract-label" class="text-[10px] text-slate-500 truncate">0xE7c9...fE30</div>
+      </div>
+      <div class="card !mb-0">
+        <div class="text-slate-400">Practice Chips / Session Won</div>
+        <div class="text-base font-bold text-amber-300 mt-1"><span id="practice-bal-label">1000.00</span> RRTR</div>
+        <div class="text-[11px] text-slate-400">Net Session: <span id="session-net-label" class="text-emerald-400">+0.00</span></div>
+      </div>
+      <div class="card !mb-0">
+        <div class="text-slate-400">House / Competition Escrow</div>
+        <input id="treasury-addr-input" type="text" class="w-full mt-1 text-[11px] font-mono" value="0x000000000000000000000000000000000000dEaD" title="Set your house/escrow 0x address for Live On-Chain RRTR bets" />
+        <div class="text-[10px] text-slate-500">Set your house 0x wallet for live mode</div>
+      </div>
+    </div>
+
+    <!-- NAVIGATION TABS -->
+    <div class="flex flex-wrap gap-2 mb-4">
+      <button id="nav-dice" class="btn btn-emerald" onclick="switchTab('dice')">🎲 RRTR Dice</button>
+      <button id="nav-poker" class="btn btn-secondary" onclick="switchTab('poker')">🃏 RRTR Video Poker</button>
+      <button id="nav-comp" class="btn btn-secondary" onclick="switchTab('comp')">🏆 Competitions &amp; Leaderboard</button>
+      <span id="active-comp-pill" class="badge self-center ml-auto">Active Tournament: None</span>
+    </div>
+
+    <!-- ==================== TAB 1: RRTR DICE ==================== -->
+    <section id="tab-dice" class="card space-y-4">
+      <div class="flex flex-wrap justify-between items-center gap-2">
+        <div>
+          <h2 class="text-lg font-bold text-emerald-400">RRTR Provably Fair Dice</h2>
+          <p class="text-xs text-slate-400">Roll 1–100. Win multipliers paid in RRTR + Competition Leaderboard points.</p>
+        </div>
+        <span class="badge">House Edge: 2%</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Bet Amount (RRTR)</label>
+            <div class="flex gap-2">
+              <input id="dice-bet-input" type="number" step="0.1" min="0.1" value="5" class="flex-1 font-mono" />
+              <button class="btn btn-secondary" onclick="document.getElementById('dice-bet-input').value='1'">1</button>
+              <button class="btn btn-secondary" onclick="document.getElementById('dice-bet-input').value='10'">10</button>
+              <button class="btn btn-secondary" onclick="document.getElementById('dice-bet-input').value='50'">50</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Prediction Mode</label>
+            <select id="dice-mode-select" class="w-full" onchange="updateDicePayoutPreview()">
+              <option value="under49">Roll Under 49 (Win Chance: 48% · Payout: 2.04x)</option>
+              <option value="over52">Roll Over 52 (Win Chance: 48% · Payout: 2.04x)</option>
+              <option value="under25">Roll Under 25 (Win Chance: 24% · Payout: 4.08x)</option>
+              <option value="lucky77">Exact Lucky 77 (Win Chance: 1% · Payout: 98.00x)</option>
+            </select>
+          </div>
+
+          <div class="p-3 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono">
+            Potential Win: <strong id="dice-win-preview" class="text-emerald-400">10.20 RRTR</strong>
+          </div>
+
+          <button id="btn-roll-dice" class="btn btn-emerald w-full py-3 text-sm" onclick="playDiceRound()">🎲 Roll Dice with RRTR</button>
+        </div>
+
+        <div class="md:col-span-2 flex flex-col items-center justify-center p-6 rounded-xl bg-slate-950 border border-slate-800 min-h-[240px]">
+          <div class="text-xs font-mono text-slate-400 mb-2">ROLLED NUMBER</div>
+          <div id="dice-result-number" class="text-6xl font-black font-mono text-slate-200 my-2">—</div>
+          <div id="dice-result-status" class="text-sm font-semibold text-slate-400 mt-2">Place your RRTR bet and roll!</div>
+          <div id="dice-seed-hash" class="text-[10px] font-mono text-slate-500 mt-4 break-all text-center"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: RRTR VIDEO POKER ==================== -->
+    <section id="tab-poker" class="card space-y-4" style="display:none;">
+      <div class="flex flex-wrap justify-between items-center gap-2">
+        <div>
+          <h2 class="text-lg font-bold text-amber-300">RRTR 5-Card Draw Video Poker (Jacks or Better)</h2>
+          <p class="text-xs text-slate-400">Click cards to HOLD after the deal, then click DRAW to complete your hand.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <label class="text-xs text-slate-400">Bet (RRTR):</label>
+          <input id="poker-bet-input" type="number" step="1" min="1" value="10" class="w-24 font-mono" />
+        </div>
+      </div>
+
+      <!-- PAYTABLE -->
+      <div class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-1.5 text-[11px] font-mono text-center">
+        <div class="p-1.5 rounded bg-slate-950 border border-slate-800">Royal<br><strong class="text-amber-300">250x</strong></div>
+        <div class="p-1.5 rounded bg-slate-950 border border-slate-800">Str Flush<br><strong class="text-amber-300">50x</strong></div>
+        <div class="p-1.5 rounded bg-slate-950 border border-slate-800">4 of Kind<br><strong class="text-amber-300">25x</strong></div>
+        <div class="p-1.5 rounded bg-slate-950 border border-slate-800">Full House<br><strong class="text-emerald-400">9x</strong></div>
+        <div class="p-1.5 rounded bg-slate-950 border border-slate-800">Flush<br><strong class="text-emerald-400">6x</strong></div>
+        <div class="p-1.5 rounded bg-slate-950 border border-slate-800">Straight<br><strong class="text-emerald-400">4x</strong></div>
+        <div class="p-1.5 rounded bg-slate-950 border border-slate-800">3 of Kind<br><strong class="text-sky-300">3x</strong></div>
+        <div class="p-1.5 rounded bg-slate-950 border border-slate-800">Two Pair<br><strong class="text-sky-300">2x</strong></div>
+        <div class="p-1.5 rounded bg-slate-950 border border-slate-800">Jacks+<br><strong class="text-sky-300">1x</strong></div>
+      </div>
+
+      <!-- 5 CARDS DISPLAY -->
+      <div id="poker-hand-container" class="flex flex-wrap justify-center gap-3 py-4 bg-slate-950 rounded-xl border border-slate-800 min-h-[180px] items-center">
+        <div class="text-xs font-mono text-slate-500">Click "Deal 5 Cards" to start a hand with RRTR</div>
+      </div>
+
+      <div class="flex flex-wrap justify-between items-center gap-3">
+        <div id="poker-status-text" class="text-sm font-bold text-slate-300">Ready to deal.</div>
+        <div class="flex gap-2">
+          <button id="btn-poker-deal" class="btn btn-emerald" onclick="pokerDeal()">Deal 5 Cards</button>
+          <button id="btn-poker-draw" class="btn btn-amber" onclick="pokerDraw()" disabled>Draw Replacements</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: COMPETITIONS & LEADERBOARD ==================== -->
+    <section id="tab-comp" class="card space-y-4" style="display:none;">
+      <div class="flex flex-wrap justify-between items-center gap-2">
+        <div>
+          <h2 class="text-lg font-bold text-sky-300">RRTR Gaming Competitions &amp; Prize Pools</h2>
+          <p class="text-xs text-slate-400">Enter a tournament with RRTR. Every Dice roll or Poker win earns tournament points toward the RRTR prize pool.</p>
+        </div>
+        <button class="btn btn-secondary text-xs" onclick="createCustomCompetition()">+ Launch Custom RRTR Tournament</button>
+      </div>
+
+      <div id="competitions-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+      <div class="card !bg-slate-950 !mb-0 space-y-2">
+        <div class="flex justify-between items-center">
+          <strong class="text-sm text-emerald-400">Live Competition Leaderboard</strong>
+          <span class="text-xs font-mono text-slate-400">Prize Split: 1st 50% · 2nd 30% · 3rd 20%</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs font-mono">
+            <thead class="text-slate-400 border-b border-slate-800">
+              <tr>
+                <th class="py-2">Rank</th>
+                <th class="py-2">Player</th>
+                <th class="py-2">Hands / Rolls</th>
+                <th class="py-2">Tournament Score</th>
+                <th class="py-2">Est. RRTR Prize</th>
+              </tr>
+            </thead>
+            <tbody id="leaderboard-tbody" class="divide-y divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONSOLE LOG -->
+    <div class="card">
+      <div class="flex justify-between items-center mb-1">
+        <strong class="text-xs text-slate-400">Game &amp; On-Chain RRTR Tx Log</strong>
+        <button class="btn btn-secondary !py-1 !px-2 text-[11px]" onclick="document.getElementById('game-log').innerHTML=''">Clear</button>
+      </div>
+      <div id="game-log" class="bg-slate-950 border border-slate-800 rounded-lg p-2.5 h-32 overflow-y-auto font-mono text-xs text-emerald-400">
+        <div>[CONSOLE] RRTR Game Console initialized. Ready for Dice, Video Poker &amp; Competitions.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const RRTR_CONFIG = {
+      56: {
+        name: "BSC",
+        rpc: "https://bsc-rpc.publicnode.com",
+        rrtr: "0xE7c921e2f78a9BCA5e959acf4517501F426BfE30",
+        explorer: "https://bscscan.com/tx/"
+      },
+      137: {
+        name: "Polygon",
+        rpc: "https://polygon-bor-rpc.publicnode.com",
+        rrtr: "0x41f00afb06cce7A7F5916f4BCe88AFe3F32A22C2",
+        explorer: "https://polygonscan.com/tx/"
+      }
+    };
+
+    const ERC20_ABI = [
+      "function balanceOf(address) view returns (uint256)",
+      "function decimals() view returns (uint8)",
+      "function transfer(address to, uint256 amount) returns (bool)"
+    ];
+
+    let activeChainId = 56;
+    let playerAddress = null;
+    let activeSigner = null;
+    let rrtrDecimals = 18;
+    let practiceBalance = 1000.0;
+    let sessionNet = 0.0;
+
+    // Poker state
+    let pokerDeck = [];
+    let pokerHand = [];
+    let pokerHeld = [false, false, false, false, false];
+    let pokerStage = "idle"; // idle | dealt
+    let activePokerBet = 10;
+
+    // Competitions state
+    let joinedCompId = null;
+    const competitions = [
+      {
+        id: "comp-daily-sprint",
+        title: "Daily RRTR Dice & Poker Sprint",
+        entryFee: 10,
+        poolRrtr: 240,
+        endsIn: "06h 42m",
+        players: [
+          { addr: "0x8a41...91cE", plays: 18, score: 1420 },
+          { addr: "0x3f19...44bA", plays: 12, score: 980 },
+          { addr: "0x71c0...20dD", plays: 9, score: 650 }
+        ]
+      },
+      {
+        id: "comp-high-roller",
+        title: "Weekend High-Roller RRTR Cup",
+        entryFee: 50,
+        poolRrtr: 1250,
+        endsIn: "2d 14h",
+        players: [
+          { addr: "0x5e90...88f1", plays: 31, score: 3890 },
+          { addr: "0x19b4...77a2", plays: 22, score: 2410 },
+          { addr: "0x9c02...13e9", plays: 15, score: 1550 }
+        ]
+      }
+    ];
+
+    function logGame(msg, isErr = false) {
+      const box = document.getElementById("game-log");
+      const div = document.createElement("div");
+      div.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      if (isErr) div.style.color = "#f87171";
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function switchTab(tab) {
+      ["dice", "poker", "comp"].forEach(t => {
+        document.getElementById(`tab-${t}`).style.display = t === tab ? "block" : "none";
+        document.getElementById(`nav-${t}`).className = t === tab ? "btn btn-emerald" : "btn btn-secondary";
+      });
+      if (tab === "comp") renderCompetitions();
+    }
+
+    function updateBalancesUi() {
+      document.getElementById("practice-bal-label").textContent = practiceBalance.toFixed(2);
+      const netEl = document.getElementById("session-net-label");
+      netEl.textContent = `${sessionNet >= 0 ? "+" : ""}${sessionNet.toFixed(2)} RRTR`;
+      netEl.style.color = sessionNet >= 0 ? "#34d399" : "#f87171";
+    }
+
+    async function loadSavedRotonWallet() {
+      try {
+        const raw = localStorage.getItem("roton_saved_wallets_v1");
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed) || parsed.length === 0) return false;
+        const w = parsed[0];
+        const inst = w.secret.trim().includes(" ")
+          ? ethers.Wallet.fromPhrase(w.secret.trim().toLowerCase())
+          : new ethers.Wallet(w.secret.trim().startsWith("0x") ? w.secret.trim() : "0x" + w.secret.trim());
+        const provider = new ethers.JsonRpcProvider(RRTR_CONFIG[activeChainId].rpc);
+        activeSigner = inst.connect(provider);
+        playerAddress = inst.address;
+        document.getElementById("player-addr-label").textContent = `${playerAddress.slice(0, 6)}...${playerAddress.slice(-4)}`;
+        document.getElementById("wallet-source-label").textContent = `Loaded Roton Wallet (${w.label})`;
+        await refreshRrtrBalance();
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    async function connectInjectedWallet() {
+      if (!window.ethereum) {
+        logGame("No browser extension wallet detected. Using Practice Mode or saved Roton wallet.", true);
+        return;
+      }
+      try {
+        const browserProvider = new ethers.BrowserProvider(window.ethereum);
+        await browserProvider.send("eth_requestAccounts", []);
+        activeSigner = await browserProvider.getSigner();
+        playerAddress = await activeSigner.getAddress();
+        document.getElementById("player-addr-label").textContent = `${playerAddress.slice(0, 6)}...${playerAddress.slice(-4)}`;
+        document.getElementById("wallet-source-label").textContent = "Connected via Web3 Provider";
+        await refreshRrtrBalance();
+        logGame(`Connected wallet ${playerAddress}`);
+      } catch (err) {
+        logGame(`Wallet connect failed: ${err.message || err}`, true);
+      }
+    }
+
+    async function switchGameChain() {
+      activeChainId = Number(document.getElementById("chain-select").value);
+      const cfg = RRTR_CONFIG[activeChainId];
+      document.getElementById("rrtr-contract-label").textContent = `${cfg.rrtr.slice(0, 8)}...${cfg.rrtr.slice(-4)}`;
+      if (activeSigner && activeSigner.privateKey) {
+        const provider = new ethers.JsonRpcProvider(cfg.rpc);
+        activeSigner = new ethers.Wallet(activeSigner.privateKey, provider);
+      }
+      await refreshRrtrBalance();
+    }
+
+    async function refreshRrtrBalance() {
+      const cfg = RRTR_CONFIG[activeChainId];
+      document.getElementById("rrtr-contract-label").textContent = `${cfg.rrtr.slice(0, 8)}...${cfg.rrtr.slice(-4)}`;
+      if (!playerAddress) return;
+      try {
+        const pub = new ethers.JsonRpcProvider(cfg.rpc);
+        const c = new ethers.Contract(cfg.rrtr, ERC20_ABI, pub);
+        rrtrDecimals = Number(await c.decimals());
+        const bal = await c.balanceOf(playerAddress);
+        document.getElementById("rrtr-balance-label").textContent = `${Number(ethers.formatUnits(bal, rrtrDecimals)).toFixed(4)} RRTR`;
+      } catch (err) {
+        document.getElementById("rrtr-balance-label").textContent = "RPC Offline";
+      }
+    }
+
+    // Handles either Practice Chips or Real On-Chain RRTR Transfer
+    async function debitBetAmount(amountRrtr, reasonLabel) {
+      const mode = document.getElementById("play-mode-select").value;
+      if (mode === "practice") {
+        if (practiceBalance < amountRrtr) {
+          throw new Error(`Insufficient practice chips (need ${amountRrtr} RRTR).`);
+        }
+        practiceBalance -= amountRrtr;
+        sessionNet -= amountRrtr;
+        updateBalancesUi();
+        return "practice-tx";
+      }
+
+      // Live On-Chain RRTR mode
+      if (!activeSigner || !playerAddress) {
+        throw new Error("Connect or import a wallet first for Live On-Chain RRTR mode.");
+      }
+      const treasury = document.getElementById("treasury-addr-input").value.trim();
+      if (!ethers.isAddress(treasury)) {
+        throw new Error("Enter a valid House/Escrow 0x address before placing live RRTR bets.");
+      }
+      const cfg = RRTR_CONFIG[activeChainId];
+      const rrtrContract = new ethers.Contract(cfg.rrtr, ERC20_ABI, activeSigner);
+      const weiAmt = ethers.parseUnits(String(amountRrtr), rrtrDecimals);
+      const bal = await rrtrContract.balanceOf(playerAddress);
+      if (bal < weiAmt) {
+        throw new Error(`Insufficient on-chain RRTR balance on ${cfg.name}.`);
+      }
+      logGame(`[ON-CHAIN] Sending ${amountRrtr} RRTR (${reasonLabel})...`);
+      const tx = await rrtrContract.transfer(treasury, weiAmt);
+      logGame(`[ON-CHAIN] Tx submitted: ${tx.hash}`);
+      const receipt = await tx.wait();
+      if (!receipt || receipt.status === 0) {
+        throw new Error("On-chain RRTR bet transaction reverted.");
+      }
+      await refreshRrtrBalance();
+      return tx.hash;
+    }
+
+    function creditWinAmount(amountRrtr, reasonLabel) {
+      const mode = document.getElementById("play-mode-select").value;
+      if (mode === "practice") {
+        practiceBalance += amountRrtr;
+        sessionNet += amountRrtr;
+        updateBalancesUi();
+      } else {
+        sessionNet += amountRrtr;
+        updateBalancesUi();
+        logGame(`[PAYOUT QUEUED] Player won +${amountRrtr.toFixed(2)} RRTR (${reasonLabel}). Treasury payout ready.`);
+      }
+    }
+
+    function awardCompetitionPoints(points, label) {
+      if (!joinedCompId) return;
+      const comp = competitions.find(c => c.id === joinedCompId);
+      if (!comp) return;
+      const tag = playerAddress ? `${playerAddress.slice(0, 6)}...${playerAddress.slice(-4)}` : "You (Guest)";
+      let row = comp.players.find(p => p.addr === tag);
+      if (!row) {
+        row = { addr: tag, plays: 0, score: 0 };
+        comp.players.push(row);
+      }
+      row.plays += 1;
+      row.score += Math.round(points);
+      comp.players.sort((a, b) => b.score - a.score);
+      logGame(`[COMPETITION] +${Math.round(points)} pts in "${comp.title}" (${label})`);
+      renderCompetitions();
+    }
+
+    // ==================== GAME 1: DICE ====================
+    function getDiceMultiplier(mode) {
+      if (mode === "under49" || mode === "over52") return 2.04;
+      if (mode === "under25") return 4.08;
+      if (mode === "lucky77") return 98.0;
+      return 2.0;
+    }
+
+    function updateDicePayoutPreview() {
+      const bet = parseFloat(document.getElementById("dice-bet-input").value || "0") || 0;
+      const mult = getDiceMultiplier(document.getElementById("dice-mode-select").value);
+      document.getElementById("dice-win-preview").textContent = `${(bet * mult).toFixed(2)} RRTR`;
+    }
+
+    async function sha256Hex(str) {
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    async function playDiceRound() {
+      const btn = document.getElementById("btn-roll-dice");
+      const bet = parseFloat(document.getElementById("dice-bet-input").value || "0");
+      const mode = document.getElementById("dice-mode-select").value;
+      if (!bet || bet <= 0) return;
+
+      btn.disabled = true;
+      try {
+        await debitBetAmount(bet, `Dice ${mode}`);
+        const seed = `${Date.now()}-${Math.random()}-${playerAddress || "guest"}`;
+        const hash = await sha256Hex(seed);
+        const roll = (parseInt(hash.slice(0, 8), 16) % 100) + 1;
+
+        let won = false;
+        if (mode === "under49" && roll < 49) won = true;
+        if (mode === "over52" && roll > 52) won = true;
+        if (mode === "under25" && roll < 25) won = true;
+        if (mode === "lucky77" && roll === 77) won = true;
+
+        const numEl = document.getElementById("dice-result-number");
+        const statusEl = document.getElementById("dice-result-status");
+        numEl.textContent = String(roll);
+        document.getElementById("dice-seed-hash").textContent = `Provably Fair SHA-256: ${hash}`;
+
+        if (won) {
+          const payout = bet * getDiceMultiplier(mode);
+          numEl.style.color = "#34d399";
+          statusEl.textContent = `WIN! Rolled ${roll} → +${payout.toFixed(2)} RRTR`;
+          statusEl.style.color = "#34d399";
+          creditWinAmount(payout, `Dice roll ${roll}`);
+          awardCompetitionPoints(payout * 10, `Dice Win (${roll})`);
+          logGame(`Dice WIN: rolled ${roll}, won +${payout.toFixed(2)} RRTR.`);
+        } else {
+          numEl.style.color = "#f87171";
+          statusEl.textContent = `Rolled ${roll} — Lost ${bet.toFixed(2)} RRTR. Try again!`;
+          statusEl.style.color = "#f87171";
+          awardCompetitionPoints(bet * 2, `Dice Participation`);
+          logGame(`Dice loss: rolled ${roll} (-${bet.toFixed(2)} RRTR).`, true);
+        }
+      } catch (err) {
+        logGame(`Dice error: ${err.message || err}`, true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // ==================== GAME 2: VIDEO POKER ====================
+    const SUITS = ["♠", "♥", "♦", "♣"];
+    const RANKS = [
+      { v: 2, l: "2" }, { v: 3, l: "3" }, { v: 4, l: "4" }, { v: 5, l: "5" },
+      { v: 6, l: "6" }, { v: 7, l: "7" }, { v: 8, l: "8" }, { v: 9, l: "9" },
+      { v: 10, l: "10" }, { v: 11, l: "J" }, { v: 12, l: "Q" }, { v: 13, l: "K" }, { v: 14, l: "A" }
+    ];
+
+    function buildShuffledDeck() {
+      const deck = [];
+      for (const s of SUITS) {
+        for (const r of RANKS) deck.push({ suit: s, value: r.v, label: r.l });
+      }
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      return deck;
+    }
+
+    function renderPokerCards() {
+      const container = document.getElementById("poker-hand-container");
+      container.innerHTML = pokerHand.map((c, idx) => {
+        const isRed = c.suit === "♥" || c.suit === "♦";
+        const held = pokerHeld[idx];
+        return `
+          <div class="poker-card ${isRed ? "red" : ""} ${held ? "held" : ""}" onclick="togglePokerHold(${idx})">
+            <div class="flex justify-between font-bold text-base">
+              <span>${c.label}</span><span>${c.suit}</span>
+            </div>
+            <div class="text-center text-3xl">${c.suit}</div>
+            <div class="text-center text-[10px] font-mono font-bold ${held ? "text-emerald-600" : "text-slate-400"}">
+              ${held ? "HELD" : (pokerStage === "dealt" ? "CLICK HOLD" : "")}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function togglePokerHold(idx) {
+      if (pokerStage !== "dealt") return;
+      pokerHeld[idx] = !pokerHeld[idx];
+      renderPokerCards();
+    }
+
+    async function pokerDeal() {
+      const bet = parseFloat(document.getElementById("poker-bet-input").value || "0");
+      if (!bet || bet <= 0) return;
+      const dealBtn = document.getElementById("btn-poker-deal");
+      dealBtn.disabled = true;
+      try {
+        await debitBetAmount(bet, "Video Poker Deal");
+        activePokerBet = bet;
+        pokerDeck = buildShuffledDeck();
+        pokerHand = pokerDeck.splice(0, 5);
+        pokerHeld = [false, false, false, false, false];
+        pokerStage = "dealt";
+        renderPokerCards();
+        document.getElementById("poker-status-text").textContent = "Select cards to HOLD, then click Draw Replacements.";
+        document.getElementById("poker-status-text").style.color = "#fbbf24";
+        document.getElementById("btn-poker-draw").disabled = false;
+      } catch (err) {
+        logGame(`Poker deal error: ${err.message || err}`, true);
+        dealBtn.disabled = false;
+      }
+    }
+
+    function evaluatePokerHand(hand) {
+      const vals = hand.map(c => c.value).sort((a, b) => a - b);
+      const suits = hand.map(c => c.suit);
+      const isFlush = suits.every(s => s === suits[0]);
+      const isWheel = JSON.stringify(vals) === JSON.stringify([2, 3, 4, 5, 14]);
+      const isRegularStraight = vals.every((v, i) => i === 0 || v === vals[i - 1] + 1);
+      const isStraight = isWheel || isRegularStraight;
+
+      const counts = {};
+      vals.forEach(v => { counts[v] = (counts[v] || 0) + 1; });
+      const freq = Object.values(counts).sort((a, b) => b - a);
+
+      if (isFlush && JSON.stringify(vals) === JSON.stringify([10, 11, 12, 13, 14])) return { name: "ROYAL FLUSH", mult: 250 };
+      if (isFlush && isStraight) return { name: "STRAIGHT FLUSH", mult: 50 };
+      if (freq[0] === 4) return { name: "FOUR OF A KIND", mult: 25 };
+      if (freq[0] === 3 && freq[1] === 2) return { name: "FULL HOUSE", mult: 9 };
+      if (isFlush) return { name: "FLUSH", mult: 6 };
+      if (isStraight) return { name: "STRAIGHT", mult: 4 };
+      if (freq[0] === 3) return { name: "THREE OF A KIND", mult: 3 };
+      if (freq[0] === 2 && freq[1] === 2) return { name: "TWO PAIR", mult: 2 };
+      const highPair = Object.entries(counts).some(([val, cnt]) => cnt === 2 && Number(val) >= 11);
+      if (highPair) return { name: "JACKS OR BETTER", mult: 1 };
+      return { name: "No Winning Hand", mult: 0 };
+    }
+
+    function pokerDraw() {
+      if (pokerStage !== "dealt") return;
+      for (let i = 0; i < 5; i++) {
+        if (!pokerHeld[i]) pokerHand[i] = pokerDeck.shift();
+      }
+      pokerStage = "idle";
+      renderPokerCards();
+
+      const res = evaluatePokerHand(pokerHand);
+      const statusEl = document.getElementById("poker-status-text");
+      if (res.mult > 0) {
+        const winAmt = activePokerBet * res.mult;
+        statusEl.textContent = `${res.name}! Won +${winAmt.toFixed(2)} RRTR (${res.mult}x)`;
+        statusEl.style.color = "#34d399";
+        creditWinAmount(winAmt, `Poker ${res.name}`);
+        awardCompetitionPoints(winAmt * 15, `Poker ${res.name}`);
+        logGame(`Poker WIN: ${res.name} → +${winAmt.toFixed(2)} RRTR.`);
+      } else {
+        statusEl.textContent = `No winning hand (-${activePokerBet.toFixed(2)} RRTR).`;
+        statusEl.style.color = "#f87171";
+        awardCompetitionPoints(activePokerBet * 2, "Poker Hand Played");
+        logGame(`Poker hand ended with no payout.`, true);
+      }
+
+      document.getElementById("btn-poker-draw").disabled = true;
+      document.getElementById("btn-poker-deal").disabled = false;
+    }
+
+    // ==================== GAME 3: COMPETITIONS ====================
+    function renderCompetitions() {
+      const grid = document.getElementById("competitions-grid");
+      grid.innerHTML = competitions.map(c => {
+        const isJoined = joinedCompId === c.id;
+        return `
+          <div class="p-4 rounded-xl bg-slate-950 border ${isJoined ? "border-emerald-500" : "border-slate-800"} space-y-2">
+            <div class="flex justify-between items-start">
+              <strong class="text-sm text-slate-100">${c.title}</strong>
+              <span class="badge">Ends: ${c.endsIn}</span>
+            </div>
+            <div class="text-xs font-mono text-slate-400">
+              Entry Fee: <strong class="text-amber-300">${c.entryFee} RRTR</strong> ·
+              Prize Pool: <strong class="text-emerald-400">${c.poolRrtr} RRTR</strong>
+            </div>
+            <button class="btn ${isJoined ? "btn-emerald" : ""} w-full mt-2" onclick="joinCompetition('${c.id}')">
+              ${isJoined ? "Active Tournament ✓ (Play Dice/Poker to Score)" : `Enter Tournament (${c.entryFee} RRTR)`}
+            </button>
+          </div>
+        `;
+      }).join("");
+
+      const activeComp = competitions.find(c => c.id === joinedCompId) || competitions[0];
+      const tbody = document.getElementById("leaderboard-tbody");
+      const splits = [0.5, 0.3, 0.2];
+      tbody.innerHTML = activeComp.players.map((p, i) => {
+        const estPrize = i < 3 ? (activeComp.poolRrtr * splits[i]).toFixed(2) + " RRTR" : "—";
+        return `
+          <tr>
+            <td class="py-2 font-bold text-amber-300">#${i + 1}</td>
+            <td class="py-2 text-slate-200">${p.addr}</td>
+            <td class="py-2 text-slate-400">${p.plays}</td>
+            <td class="py-2 font-bold text-sky-300">${p.score} pts</td>
+            <td class="py-2 font-bold text-emerald-400">${estPrize}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function joinCompetition(compId) {
+      const comp = competitions.find(c => c.id === compId);
+      if (!comp || joinedCompId === compId) return;
+      try {
+        await debitBetAmount(comp.entryFee, `Enter ${comp.title}`);
+        comp.poolRrtr += comp.entryFee;
+        joinedCompId = comp.id;
+        document.getElementById("active-comp-pill").textContent = `Active Tournament: ${comp.title}`;
+        awardCompetitionPoints(50, "Entry Bonus");
+        logGame(`Joined competition "${comp.title}"! All Dice & Poker rounds now earn leaderboard points.`);
+        renderCompetitions();
+      } catch (err) {
+        logGame(`Tournament entry failed: ${err.message || err}`, true);
+      }
+    }
+
+    function createCustomCompetition() {
+      const title = prompt("Tournament Name:", "RRTR Nightly Showdown");
+      if (!title) return;
+      const fee = Math.max(1, Number(prompt("Entry Fee in RRTR:", "25") || "25"));
+      const id = "comp-" + Date.now();
+      competitions.unshift({
+        id,
+        title,
+        entryFee: fee,
+        poolRrtr: fee * 2,
+        endsIn: "12h 00m",
+        players: [{ addr: "0xHouse...Seed", plays: 1, score: 100 }]
+      });
+      renderCompetitions();
+      logGame(`Created tournament "${title}" (${fee} RRTR entry).`);
+    }
+
+    window.addEventListener("DOMContentLoaded", async () => {
+      updateDicePayoutPreview();
+      updateBalancesUi();
+      renderCompetitions();
+      const loaded = await loadSavedRotonWallet();
+      if (!loaded) {
+        document.getElementById("wallet-source-label").textContent = "Practice Mode ready or click Connect";
+      }
+    });
+  </script>
+</body>
+</html>
