@@ -1,17 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<html lang="en">                                                             <head>
+  <meta charset="UTF-8" />                                                     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ROTON RR Game Console · Dice, Poker, Coin Flip, Mines &amp; 5-Seat Table</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
-  <script type="module">
-    import { createAppKit } from 'https://esm.sh/@reown/appkit';
-    import { EthersAdapter } from 'https://esm.sh/@reown/appkit-adapter-ethers';
-    import { bsc, polygon } from 'https://esm.sh/@reown/appkit/networks';
-
-    const projectId = 'db6af3372f722385b2e4c5df24341c63';
+  <script src="https://cdn.tailwindcss.com"></script>                          <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>                                                                 <script type="module">
+    import { createAppKit } from 'https://esm.sh/@reown/appkit';                 import { EthersAdapter } from 'https://esm.sh/@reown/appkit-adapter-ethers';                                                                              import { bsc, polygon } from 'https://esm.sh/@reown/appkit/networks';
+                                                                                 const projectId = 'db6af3372f722385b2e4c5df24341c63';
     const REOWN_NETWORKS = {
       56: bsc,
       137: polygon
@@ -26,9 +19,7 @@
         name: 'ROTON RR Game Console',
         description: 'Dice, Video Poker, Coin Flip, Mines & 5-Seat RR Poker',
         url: window.location.origin,
-        icons: []
-      },
-      features: {
+        icons: []                                                                  },                                                                           features: {
         analytics: false
       }
     });
@@ -153,7 +144,7 @@
 </head>
 <body>
 const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-free.app URL
-  
+
   <div class="shell">
     <!-- HEADER & NICKNAME + WALLET BAR -->
     <header class="card flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
@@ -439,7 +430,7 @@ const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-fre
       renderFiveSeatRoster();
       if (playerAddress) {
         try {
-          const res = await fetch("/rotongames/nickname", {
+          const res = await fetch("${API_BASE}/rotongames/nickname", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ wallet_address: playerAddress, nickname })
@@ -457,7 +448,7 @@ const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-fre
     async function syncBackendState() {
       try {
         const q = playerAddress ? `?wallet=${encodeURIComponent(playerAddress)}` : "";
-        const res = await fetch(`/rotongames${q}`);
+        const res = await fetch(`${API_BASE}/rotongames${q}`);
         const data = await res.json();
         if (data.ok && data.user) {
           if (data.user.nickname) {
@@ -502,7 +493,7 @@ const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-fre
 
       if (playerAddress) {
         try {
-          await fetch("/rotongames/deposit", {
+          await fetch("${API_BASE}/rotongames/deposit", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -531,7 +522,7 @@ const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-fre
 
       if (playerAddress) {
         try {
-          const res = await fetch("/rotongames/withdraw", {
+          const res = await fetch("${API_BASE}/rotongames/withdraw", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -551,7 +542,7 @@ const API_BASE = "https://roton.store"; // or your active https://xxxx.ngrok-fre
 
     async function triggerPayout() {
       try {
-        const res = await fetch("/rotongames/payout", { method: "POST" });
+        const res = await fetch("${API_BASE}/rotongames/payout", { method: "POST" });
         const data = await res.json();
         logGame(data.ok ? `Payout runner finished: ${data.stdout || "OK"}` : `Payout error: ${data.error || data.stderr}`, !data.ok);
       } catch (err) {
