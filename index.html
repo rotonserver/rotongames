@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ROTON RRTR Game Console · Dice, Poker &amp; Competitions</title>
+  <title>ROTON RR Game Console · Dice, Poker, Coin Flip, Mines &amp; 5-Seat Table</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
   <script type="module">
@@ -23,8 +23,8 @@
       defaultNetwork: bsc,
       projectId,
       metadata: {
-        name: 'ROTON RRTR Game Console',
-        description: 'Dice, Video Poker & Competitions powered by RRTR',
+        name: 'ROTON RR Game Console',
+        description: 'Dice, Video Poker, Coin Flip, Mines & 5-Seat RR Poker',
         url: window.location.origin,
         icons: []
       },
@@ -34,7 +34,6 @@
     });
 
     window.appKitModal = modal;
-
     window.reownOpenModal = () => modal.open();
     window.reownDisconnect = async () => {
       await modal.disconnect();
@@ -75,7 +74,7 @@
       margin: 0;
       padding: 14px;
     }
-    .shell { max-width: 1140px; margin: 0 auto; }
+    .shell { max-width: 1180px; margin: 0 auto; }
     .card {
       background: #0f172a;
       border: 1px solid #1e293b;
@@ -113,8 +112,8 @@
       font-size: 13px;
     }
     .poker-card {
-      width: 96px;
-      height: 136px;
+      width: 88px;
+      height: 124px;
       background: #f8fafc;
       color: #0f172a;
       border-radius: 10px;
@@ -122,16 +121,16 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: 8px;
+      padding: 7px;
       cursor: pointer;
       user-select: none;
       transition: transform 0.15s, border-color 0.15s;
     }
-    .poker-card:hover { transform: translateY(-4px); }
+    .poker-card:hover { transform: translateY(-3px); }
     .poker-card.held {
       border-color: #10b981;
       box-shadow: 0 0 14px rgba(16, 185, 129, 0.55);
-      transform: translateY(-8px);
+      transform: translateY(-7px);
     }
     .poker-card.red { color: #dc2626; }
     .badge {
@@ -144,141 +143,159 @@
       background: #172554;
       color: #93c5fd;
     }
+    .oval-table {
+      background: radial-gradient(ellipse at center, #15803d 0%, #14532d 72%, #052e16 100%);
+      border: 10px solid #451a03;
+      box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.55);
+      border-radius: 999px;
+    }
   </style>
 </head>
 <body>
   <div class="shell">
-    <!-- HEADER & REOWN WALLET BAR -->
-    <header class="card flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+    <!-- HEADER & NICKNAME + WALLET BAR -->
+    <header class="card flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
       <div>
-        <h1 class="text-xl font-bold text-emerald-400">ROTON RRTR Game Console</h1>
+        <h1 class="text-xl font-bold text-emerald-400">ROTON RR Game Console</h1>
         <p class="text-xs text-slate-400 mt-1">
-          Dice · 5-Card Draw Video Poker · RRTR Competitions · Reown AppKit · BSC (56) &amp; Polygon (137)
+          Rate: <strong class="text-amber-300">1 USDT = 100 RR</strong> · Single RR Token Economy · 5-Seat Real+Bot Tables &amp; Competitions
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
+        <input id="nickname-input" type="text" maxlength="24" placeholder="Your Nickname" class="w-36" />
+        <button class="btn btn-secondary" onclick="saveNickname()">Save Nickname</button>
         <select id="chain-select" onchange="switchGameChain()">
-          <option value="56">BSC (56) · RRTR</option>
-          <option value="137">Polygon (137) · RRTR</option>
-        </select>
-        <select id="play-mode-select">
-          <option value="practice">Practice Mode (Free Chips)</option>
-          <option value="onchain">Live On-Chain RRTR</option>
+          <option value="56">BSC (56)</option>
+          <option value="137">Polygon (137)</option>
         </select>
         <button id="btn-connect-wallet" class="btn btn-emerald" onclick="connectReownWallet()">Connect Wallet</button>
         <button id="btn-disconnect-wallet" class="btn btn-danger" style="display:none;" onclick="disconnectReownWallet()">Disconnect</button>
       </div>
     </header>
 
-    <!-- BALANCES & TREASURY CONFIG -->
+    <!-- RR BALANCE & USDT CASHIER (1 USDT = 100 RR) -->
     <div class="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4 text-xs font-mono">
       <div class="card !mb-0">
-        <div class="text-slate-400">Active Player</div>
-        <div id="player-addr-label" class="text-sm font-bold text-sky-300 mt-1 truncate">Not Connected</div>
-        <div id="wallet-source-label" class="text-[11px] text-slate-500 mt-0.5">Reown AppKit ready</div>
+        <div class="text-slate-400">Player Nickname</div>
+        <div id="active-nickname-label" class="text-sm font-bold text-sky-300 mt-1 truncate">GuestPlayer</div>
+        <div id="player-addr-label" class="text-[10px] text-slate-500 mt-0.5 truncate">Wallet: Optional for RR play</div>
       </div>
       <div class="card !mb-0">
-        <div class="text-slate-400">On-Chain RRTR Balance</div>
-        <div id="rrtr-balance-label" class="text-base font-bold text-emerald-400 mt-1">0.0000 RRTR</div>
-        <div id="rrtr-contract-label" class="text-[10px] text-slate-500 truncate">0xE7c9...fE30</div>
+        <div class="text-slate-400">Active RR Balance</div>
+        <div id="rr-balance-label" class="text-base font-bold text-emerald-400 mt-1">1000.00 RR</div>
+        <div id="rr-source-label" class="text-[10px] text-slate-500 mt-0.5">1 USDT = 100 RR</div>
       </div>
       <div class="card !mb-0">
-        <div class="text-slate-400">Practice Chips / Session Won</div>
-        <div class="text-base font-bold text-amber-300 mt-1"><span id="practice-bal-label">1000.00</span> RRTR</div>
-        <div class="text-[11px] text-slate-400">Net Session: <span id="session-net-label" class="text-emerald-400">+0.00</span></div>
+        <div class="text-slate-400">Deposit USDT → Credit RR</div>
+        <div class="flex gap-1.5 mt-1">
+          <input id="usdt-deposit-input" type="number" min="0.1" step="0.5" value="1" class="w-20 text-xs" oninput="updateDepositPreview()" />
+          <button class="btn btn-emerald !py-1.5 !px-2.5 text-xs flex-1" onclick="depositUsdtForRr()">+ Deposit</button>
+        </div>
+        <div id="deposit-rr-preview" class="text-[10px] text-amber-300 mt-1">Credits +100.00 RR</div>
       </div>
       <div class="card !mb-0">
-        <div class="text-slate-400">House / Competition Escrow</div>
-        <input id="treasury-addr-input" type="text" class="w-full mt-1 text-[11px] font-mono" value="0x000000000000000000000000000000000000dEaD" title="Set your house/escrow 0x address for Live On-Chain RRTR bets" />
-        <div class="text-[10px] text-slate-500">Set your house 0x wallet for live mode</div>
+        <div class="text-slate-400">Withdraw RR → Payout</div>
+        <div class="flex gap-1.5 mt-1">
+          <input id="rr-withdraw-input" type="number" min="1" step="10" value="100" class="w-20 text-xs" />
+          <button class="btn btn-amber !py-1.5 !px-2.5 text-xs" onclick="requestWithdrawal()">Queue</button>
+          <button class="btn btn-secondary !py-1.5 !px-2 text-xs" onclick="triggerPayout()">Payout</button>
+        </div>
+        <div id="treasury-row" class="text-[10px] text-slate-500 mt-1">Escrow: <input id="treasury-addr-input" type="text" value="0x000000000000000000000000000000000000dEaD" class="!py-0.5 !px-1 text-[10px] w-36" /></div>
       </div>
     </div>
 
     <!-- NAVIGATION TABS -->
     <div class="flex flex-wrap gap-2 mb-4">
-      <button id="nav-dice" class="btn btn-emerald" onclick="switchTab('dice')">🎲 RRTR Dice</button>
-      <button id="nav-poker" class="btn btn-secondary" onclick="switchTab('poker')">🃏 RRTR Video Poker</button>
-      <button id="nav-comp" class="btn btn-secondary" onclick="switchTab('comp')">🏆 Competitions &amp; Leaderboard</button>
-      <span id="active-comp-pill" class="badge self-center ml-auto">Active Tournament: None</span>
+      <button id="nav-table5" class="btn btn-emerald" onclick="switchTab('table5')">♠ 5-Seat RR Poker Table</button>
+      <button id="nav-dice" class="btn btn-secondary" onclick="switchTab('dice')">🎲 Dice</button>
+      <button id="nav-poker" class="btn btn-secondary" onclick="switchTab('poker')">🃏 Video Poker</button>
+      <button id="nav-flip" class="btn btn-secondary" onclick="switchTab('flip')">🪙 Coin Flip</button>
+      <button id="nav-mines" class="btn btn-secondary" onclick="switchTab('mines')">💣 Mines</button>
+      <button id="nav-comp" class="btn btn-secondary" onclick="switchTab('comp')">🏆 5-Seat Competitions</button>
+      <button class="btn btn-secondary ml-auto text-xs" onclick="syncBackendState()">↻ Sync DB</button>
     </div>
 
-    <!-- ==================== TAB 1: RRTR DICE ==================== -->
-    <section id="tab-dice" class="card space-y-4">
+    <!-- ==================== TAB 1: 5-SEAT OVAL POKER TABLE ==================== -->
+    <section id="tab-table5" class="card space-y-4">
       <div class="flex flex-wrap justify-between items-center gap-2">
         <div>
-          <h2 class="text-lg font-bold text-emerald-400">RRTR Provably Fair Dice</h2>
-          <p class="text-xs text-slate-400">Roll 1–100. Win multipliers paid in RRTR + Competition Leaderboard points.</p>
+          <h2 class="text-lg font-bold text-emerald-400">5-Seat RR Poker Table (Real Players First + Bot Fill)</h2>
+          <p class="text-xs text-slate-400">Seats 1–5 automatically prioritize joined real players and fill open seats with bots using RR.</p>
         </div>
-        <span class="badge">House Edge: 2%</span>
+        <div class="flex items-center gap-2">
+          <label class="text-xs text-slate-400">Buy-In (RR):</label>
+          <input id="table5-buyin" type="number" min="10" step="10" value="50" class="w-24 font-mono" />
+          <button class="btn btn-secondary text-xs" onclick="addSimulatedRealPlayer()">+ Add Real Player</button>
+        </div>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
-        <div class="space-y-3">
-          <div>
-            <label class="block text-xs text-slate-400 mb-1">Bet Amount (RRTR)</label>
-            <div class="flex gap-2">
-              <input id="dice-bet-input" type="number" step="0.1" min="0.1" value="5" class="flex-1 font-mono" />
-              <button class="btn btn-secondary" onclick="document.getElementById('dice-bet-input').value='1'">1</button>
-              <button class="btn btn-secondary" onclick="document.getElementById('dice-bet-input').value='10'">10</button>
-              <button class="btn btn-secondary" onclick="document.getElementById('dice-bet-input').value='50'">50</button>
-            </div>
-          </div>
-
-          <div>
-            <label class="block text-xs text-slate-400 mb-1">Prediction Mode</label>
-            <select id="dice-mode-select" class="w-full" onchange="updateDicePayoutPreview()">
-              <option value="under49">Roll Under 49 (Win Chance: 48% · Payout: 2.04x)</option>
-              <option value="over52">Roll Over 52 (Win Chance: 48% · Payout: 2.04x)</option>
-              <option value="under25">Roll Under 25 (Win Chance: 24% · Payout: 4.08x)</option>
-              <option value="lucky77">Exact Lucky 77 (Win Chance: 1% · Payout: 98.00x)</option>
-            </select>
-          </div>
-
-          <div class="p-3 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono">
-            Potential Win: <strong id="dice-win-preview" class="text-emerald-400">10.20 RRTR</strong>
-          </div>
-
-          <button id="btn-roll-dice" class="btn btn-emerald w-full py-3 text-sm" onclick="playDiceRound()">🎲 Roll Dice with RRTR</button>
+      <div class="oval-table p-6 my-2">
+        <div class="text-center font-mono mb-4">
+          <div class="text-xs uppercase tracking-wider text-emerald-200">Table Pot</div>
+          <div id="table5-pot-label" class="text-2xl font-black text-amber-300">0 RR</div>
+          <div id="table5-status-label" class="text-xs text-emerald-100 mt-1">Click "Deal 5-Seat Hand" to start with RR.</div>
         </div>
 
-        <div class="md:col-span-2 flex flex-col items-center justify-center p-6 rounded-xl bg-slate-950 border border-slate-800 min-h-[240px]">
-          <div class="text-xs font-mono text-slate-400 mb-2">ROLLED NUMBER</div>
-          <div id="dice-result-number" class="text-6xl font-black font-mono text-slate-200 my-2">—</div>
-          <div id="dice-result-status" class="text-sm font-semibold text-slate-400 mt-2">Place your RRTR bet and roll!</div>
-          <div id="dice-seed-hash" class="text-[10px] font-mono text-slate-500 mt-4 break-all text-center"></div>
+        <div id="table5-seats-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5"></div>
+      </div>
+
+      <div class="flex flex-wrap gap-2 justify-between items-center">
+        <div id="table5-your-cards" class="flex gap-2 min-h-[52px] items-center font-mono text-xs text-slate-300"></div>
+        <div class="flex flex-wrap gap-2">
+          <button class="btn btn-emerald" onclick="startTable5Hand()">Deal 5-Seat Hand</button>
+          <button id="btn-t5-call" class="btn btn-amber" onclick="playerTable5Action('call')" disabled>Call / Check (10 RR)</button>
+          <button id="btn-t5-raise" class="btn" onclick="playerTable5Action('raise')" disabled>Raise (+20 RR)</button>
+          <button id="btn-t5-fold" class="btn btn-danger" onclick="playerTable5Action('fold')" disabled>Fold</button>
         </div>
       </div>
     </section>
 
-    <!-- ==================== TAB 2: RRTR VIDEO POKER ==================== -->
+    <!-- ==================== TAB 2: DICE ==================== -->
+    <section id="tab-dice" class="card space-y-4" style="display:none;">
+      <div class="flex justify-between items-center">
+        <h2 class="text-lg font-bold text-emerald-400">RR Dice</h2>
+        <span class="badge">1 USDT = 100 RR</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Bet (RR)</label>
+            <input id="dice-bet-input" type="number" step="1" min="1" value="10" class="w-full font-mono" oninput="updateDicePayoutPreview()" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Target</label>
+            <select id="dice-mode-select" class="w-full" onchange="updateDicePayoutPreview()">
+              <option value="under49">Roll Under 49 (48% · 2.04x)</option>
+              <option value="over52">Roll Over 52 (48% · 2.04x)</option>
+              <option value="under25">Roll Under 25 (24% · 4.08x)</option>
+              <option value="lucky77">Exact 77 (1% · 98.00x)</option>
+            </select>
+          </div>
+          <div class="p-2.5 rounded bg-slate-950 border border-slate-800 text-xs font-mono">
+            Win Payout: <strong id="dice-win-preview" class="text-emerald-400">20.40 RR</strong>
+          </div>
+          <button id="btn-roll-dice" class="btn btn-emerald w-full py-2.5" onclick="playDiceRound()">Roll Dice</button>
+        </div>
+        <div class="md:col-span-2 flex flex-col items-center justify-center p-6 rounded-xl bg-slate-950 border border-slate-800 min-h-[210px]">
+          <div id="dice-result-number" class="text-6xl font-black font-mono text-slate-200">—</div>
+          <div id="dice-result-status" class="text-sm text-slate-400 mt-2">Roll with your RR balance.</div>
+          <div id="dice-seed-hash" class="text-[10px] font-mono text-slate-500 mt-3 break-all text-center"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: VIDEO POKER ==================== -->
     <section id="tab-poker" class="card space-y-4" style="display:none;">
       <div class="flex flex-wrap justify-between items-center gap-2">
-        <div>
-          <h2 class="text-lg font-bold text-amber-300">RRTR 5-Card Draw Video Poker (Jacks or Better)</h2>
-          <p class="text-xs text-slate-400">Click cards to HOLD after the deal, then click DRAW to complete your hand.</p>
-        </div>
+        <h2 class="text-lg font-bold text-amber-300">5-Card Draw Video Poker (Jacks or Better)</h2>
         <div class="flex items-center gap-2">
-          <label class="text-xs text-slate-400">Bet (RRTR):</label>
+          <label class="text-xs text-slate-400">Bet (RR):</label>
           <input id="poker-bet-input" type="number" step="1" min="1" value="10" class="w-24 font-mono" />
         </div>
       </div>
-
-      <div class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-1.5 text-[11px] font-mono text-center">
-        <div class="p-1.5 rounded bg-slate-950 border border-slate-800">Royal<br><strong class="text-amber-300">250x</strong></div>
-        <div class="p-1.5 rounded bg-slate-950 border border-slate-800">Str Flush<br><strong class="text-amber-300">50x</strong></div>
-        <div class="p-1.5 rounded bg-slate-950 border border-slate-800">4 of Kind<br><strong class="text-amber-300">25x</strong></div>
-        <div class="p-1.5 rounded bg-slate-950 border border-slate-800">Full House<br><strong class="text-emerald-400">9x</strong></div>
-        <div class="p-1.5 rounded bg-slate-950 border border-slate-800">Flush<br><strong class="text-emerald-400">6x</strong></div>
-        <div class="p-1.5 rounded bg-slate-950 border border-slate-800">Straight<br><strong class="text-emerald-400">4x</strong></div>
-        <div class="p-1.5 rounded bg-slate-950 border border-slate-800">3 of Kind<br><strong class="text-sky-300">3x</strong></div>
-        <div class="p-1.5 rounded bg-slate-950 border border-slate-800">Two Pair<br><strong class="text-sky-300">2x</strong></div>
-        <div class="p-1.5 rounded bg-slate-950 border border-slate-800">Jacks+<br><strong class="text-sky-300">1x</strong></div>
+      <div id="poker-hand-container" class="flex flex-wrap justify-center gap-3 py-4 bg-slate-950 rounded-xl border border-slate-800 min-h-[160px] items-center">
+        <div class="text-xs font-mono text-slate-500">Click "Deal 5 Cards" to play with RR.</div>
       </div>
-
-      <div id="poker-hand-container" class="flex flex-wrap justify-center gap-3 py-4 bg-slate-950 rounded-xl border border-slate-800 min-h-[180px] items-center">
-        <div class="text-xs font-mono text-slate-500">Click "Deal 5 Cards" to start a hand with RRTR</div>
-      </div>
-
       <div class="flex flex-wrap justify-between items-center gap-3">
         <div id="poker-status-text" class="text-sm font-bold text-slate-300">Ready to deal.</div>
         <div class="flex gap-2">
@@ -288,112 +305,100 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 3: COMPETITIONS & LEADERBOARD ==================== -->
-    <section id="tab-comp" class="card space-y-4" style="display:none;">
-      <div class="flex flex-wrap justify-between items-center gap-2">
-        <div>
-          <h2 class="text-lg font-bold text-sky-300">RRTR Gaming Competitions &amp; Prize Pools</h2>
-          <p class="text-xs text-slate-400">Enter a tournament with RRTR. Every Dice roll or Poker win earns tournament points toward the RRTR prize pool.</p>
-        </div>
-        <button class="btn btn-secondary text-xs" onclick="createCustomCompetition()">+ Launch Custom RRTR Tournament</button>
+    <!-- ==================== TAB 4: COIN FLIP ==================== -->
+    <section id="tab-flip" class="card space-y-4" style="display:none;">
+      <div class="flex justify-between items-center">
+        <h2 class="text-lg font-bold text-sky-300">RR Coin Flip (1.96x)</h2>
+        <span class="badge">Instant Round</span>
       </div>
-
-      <div id="competitions-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
-
-      <div class="card !bg-slate-950 !mb-0 space-y-2">
-        <div class="flex justify-between items-center">
-          <strong class="text-sm text-emerald-400">Live Competition Leaderboard</strong>
-          <span class="text-xs font-mono text-slate-400">Prize Split: 1st 50% · 2nd 30% · 3rd 20%</span>
-        </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs font-mono">
-            <thead class="text-slate-400 border-b border-slate-800">
-              <tr>
-                <th class="py-2">Rank</th>
-                <th class="py-2">Player</th>
-                <th class="py-2">Hands / Rolls</th>
-                <th class="py-2">Tournament Score</th>
-                <th class="py-2">Est. RRTR Prize</th>
-              </tr>
-            </thead>
-            <tbody id="leaderboard-tbody" class="divide-y divide-slate-800"></tbody>
-          </table>
-        </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <input id="flip-bet-input" type="number" min="1" step="1" value="10" class="w-28 font-mono" />
+        <select id="flip-side-select">
+          <option value="HEADS">HEADS</option>
+          <option value="TAILS">TAILS</option>
+        </select>
+        <button class="btn btn-emerald" onclick="playCoinFlip()">Flip Coin</button>
+        <span id="flip-result-label" class="text-sm font-mono font-bold text-amber-300 ml-2">Ready</span>
       </div>
     </section>
 
-    <!-- CONSOLE LOG -->
+    <!-- ==================== TAB 5: MINES ==================== -->
+    <section id="tab-mines" class="card space-y-4" style="display:none;">
+      <div class="flex flex-wrap justify-between items-center gap-2">
+        <div>
+          <h2 class="text-lg font-bold text-rose-400">RR Mines (5x5 Grid)</h2>
+          <p class="text-xs text-slate-400">Reveal safe gems to grow your RR multiplier; cash out anytime before hitting a mine.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="text-xs text-slate-400">Bet (RR):</label>
+          <input id="mines-bet-input" type="number" min="1" step="1" value="10" class="w-24 font-mono" />
+          <label class="text-xs text-slate-400">Mines:</label>
+          <select id="mines-count-select">
+            <option value="3">3 Mines</option>
+            <option value="5" selected>5 Mines</option>
+            <option value="8">8 Mines</option>
+          </select>
+          <button class="btn btn-emerald" onclick="startMinesGame()">New Mines Round</button>
+          <button id="btn-mines-cashout" class="btn btn-amber" onclick="cashoutMines()" disabled>Cash Out</button>
+        </div>
+      </div>
+      <div id="mines-status-label" class="text-xs font-mono text-emerald-300">Multiplier: 1.00x · Safe picks: 0</div>
+      <div id="mines-grid" class="grid grid-cols-5 gap-2 max-w-xs"></div>
+    </section>
+
+    <!-- ==================== TAB 6: 5-SEAT COMPETITIONS ==================== -->
+    <section id="tab-comp" class="card space-y-4" style="display:none;">
+      <div class="flex flex-wrap justify-between items-center gap-2">
+        <div>
+          <h2 class="text-lg font-bold text-amber-300">5-Seat RR Competitions (Real Players Priority + Bot Fill)</h2>
+          <p class="text-xs text-slate-400">Every competition fills up to 5 seats with real players first and bots for remaining seats.</p>
+        </div>
+        <button class="btn btn-secondary text-xs" onclick="addSimulatedRealPlayer()">+ Simulate Another Real Player</button>
+      </div>
+      <div id="comp-seats-preview" class="grid grid-cols-1 sm:grid-cols-5 gap-2 text-xs font-mono"></div>
+      <div id="competitions-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- LOG -->
     <div class="card">
       <div class="flex justify-between items-center mb-1">
-        <strong class="text-xs text-slate-400">Game &amp; On-Chain RRTR Tx Log</strong>
+        <strong class="text-xs text-slate-400">RR Game &amp; Backend Log</strong>
         <button class="btn btn-secondary !py-1 !px-2 text-[11px]" onclick="document.getElementById('game-log').innerHTML=''">Clear</button>
       </div>
       <div id="game-log" class="bg-slate-950 border border-slate-800 rounded-lg p-2.5 h-32 overflow-y-auto font-mono text-xs text-emerald-400">
-        <div>[CONSOLE] RRTR Game Console initialized with Reown AppKit.</div>
+        <div>[INIT] ROTON RR Game Console ready (1 USDT = 100 RR).</div>
       </div>
     </div>
   </div>
 
   <script>
+    const USDT_TO_RR = 100;
     const RRTR_CONFIG = {
-      56: {
-        name: "BSC",
-        rpc: "https://bsc-rpc.publicnode.com",
-        rrtr: "0xE7c921e2f78a9BCA5e959acf4517501F426BfE30"
-      },
-      137: {
-        name: "Polygon",
-        rpc: "https://polygon-bor-rpc.publicnode.com",
-        rrtr: "0x41f00afb06cce7A7F5916f4BCe88AFe3F32A22C2"
-      }
+      56: { name: "BSC", rpc: "https://bsc-rpc.publicnode.com", rrtr: "0xE7c921e2f78a9BCA5e959acf4517501F426BfE30" },
+      137: { name: "Polygon", rpc: "https://polygon-bor-rpc.publicnode.com", rrtr: "0x41f00afb06cce7A7F5916f4BCe88AFe3F32A22C2" }
     };
-
     const ERC20_ABI = [
       "function balanceOf(address) view returns (uint256)",
       "function decimals() view returns (uint8)",
       "function transfer(address to, uint256 amount) returns (bool)"
     ];
+    const BOT_POOL = ["Bot_Viper", "Bot_Nova", "Bot_Atlas", "Bot_Rex", "Bot_Kira"];
 
     let activeChainId = 56;
     let playerAddress = null;
     let activeSigner = null;
     let isReownConnected = false;
     let rrtrDecimals = 18;
-    let practiceBalance = 1000.0;
-    let sessionNet = 0.0;
-
-    let pokerDeck = [];
-    let pokerHand = [];
-    let pokerHeld = [false, false, false, false, false];
-    let pokerStage = "idle";
-    let activePokerBet = 10;
-
+    let rrBalance = 1000.0;
+    let nickname = localStorage.getItem("roton_nickname") || "GuestPlayer";
     let joinedCompId = null;
+
+    // Real players list (current user + any joined real players); bots fill remaining seats up to 5
+    let extraRealPlayers = ["Player_Maya"];
+
     const competitions = [
-      {
-        id: "comp-daily-sprint",
-        title: "Daily RRTR Dice & Poker Sprint",
-        entryFee: 10,
-        poolRrtr: 240,
-        endsIn: "06h 42m",
-        players: [
-          { addr: "0x8a41...91cE", plays: 18, score: 1420 },
-          { addr: "0x3f19...44bA", plays: 12, score: 980 },
-          { addr: "0x71c0...20dD", plays: 9, score: 650 }
-        ]
-      },
-      {
-        id: "comp-high-roller",
-        title: "Weekend High-Roller RRTR Cup",
-        entryFee: 50,
-        poolRrtr: 1250,
-        endsIn: "2d 14h",
-        players: [
-          { addr: "0x5e90...88f1", plays: 31, score: 3890 },
-          { addr: "0x19b4...77a2", plays: 22, score: 2410 },
-          { addr: "0x9c02...13e9", plays: 15, score: 1550 }
-        ]
-      }
+      { id: "comp-rr-sprint", title: "RR 5-Seat Sprint", entryRr: 25, poolRr: 500, score: 0 },
+      { id: "comp-rr-masters", title: "RR High-Seat Masters", entryRr: 100, poolRr: 2000, score: 0 }
     ];
 
     function logGame(msg, isErr = false) {
@@ -406,56 +411,540 @@
     }
     window.logGame = logGame;
 
-    function switchTab(tab) {
-      ["dice", "poker", "comp"].forEach(t => {
-        document.getElementById(`tab-${t}`).style.display = t === tab ? "block" : "none";
-        document.getElementById(`nav-${t}`).className = t === tab ? "btn btn-emerald" : "btn btn-secondary";
-      });
-      if (tab === "comp") renderCompetitions();
+    function updateHeaderUi() {
+      document.getElementById("nickname-input").value = nickname;
+      document.getElementById("active-nickname-label").textContent = nickname;
+      document.getElementById("rr-balance-label").textContent = `${rrBalance.toFixed(2)} RR`;
+      document.getElementById("player-addr-label").textContent = playerAddress
+        ? `Wallet: ${playerAddress.slice(0, 6)}...${playerAddress.slice(-4)}`
+        : "Wallet: Optional for RR play";
     }
 
-    function updateBalancesUi() {
-      document.getElementById("practice-bal-label").textContent = practiceBalance.toFixed(2);
-      const netEl = document.getElementById("session-net-label");
-      netEl.textContent = `${sessionNet >= 0 ? "+" : ""}${sessionNet.toFixed(2)} RRTR`;
-      netEl.style.color = sessionNet >= 0 ? "#34d399" : "#f87171";
+    function updateDepositPreview() {
+      const usdt = parseFloat(document.getElementById("usdt-deposit-input").value || "0") || 0;
+      document.getElementById("deposit-rr-preview").textContent = `Credits +${(usdt * USDT_TO_RR).toFixed(2)} RR`;
     }
 
-    async function loadSavedRotonWallet() {
-      if (isReownConnected) return true;
-      try {
-        const raw = localStorage.getItem("roton_saved_wallets_v1");
-        if (!raw) return false;
-        const parsed = JSON.parse(raw);
-        if (!Array.isArray(parsed) || parsed.length === 0) return false;
-        const w = parsed[0];
-        const inst = w.secret.trim().includes(" ")
-          ? ethers.Wallet.fromPhrase(w.secret.trim().toLowerCase())
-          : new ethers.Wallet(w.secret.trim().startsWith("0x") ? w.secret.trim() : "0x" + w.secret.trim());
-        const provider = new ethers.JsonRpcProvider(RRTR_CONFIG[activeChainId].rpc);
-        activeSigner = inst.connect(provider);
-        playerAddress = inst.address;
-        document.getElementById("player-addr-label").textContent = `${playerAddress.slice(0, 6)}...${playerAddress.slice(-4)}`;
-        document.getElementById("wallet-source-label").textContent = `Saved Roton Wallet (${w.label})`;
-        await refreshRrtrBalance();
-        return true;
-      } catch (_) {
-        return false;
+    async function saveNickname() {
+      const val = (document.getElementById("nickname-input").value || "").trim().slice(0, 24);
+      if (val.length < 2) {
+        logGame("Nickname must be at least 2 characters.", true);
+        return;
+      }
+      nickname = val;
+      localStorage.setItem("roton_nickname", nickname);
+      updateHeaderUi();
+      renderFiveSeatRoster();
+      if (playerAddress) {
+        try {
+          const res = await fetch("/rotongames/nickname", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ wallet_address: playerAddress, nickname })
+          });
+          const data = await res.json();
+          if (data.ok) logGame(`Nickname "${nickname}" saved to rotongames.db.`);
+        } catch (_) {
+          logGame(`Nickname "${nickname}" saved locally.`);
+        }
+      } else {
+        logGame(`Nickname set to "${nickname}".`);
       }
     }
 
-    function connectReownWallet() {
-      window.reownOpenModal?.();
+    async function syncBackendState() {
+      try {
+        const q = playerAddress ? `?wallet=${encodeURIComponent(playerAddress)}` : "";
+        const res = await fetch(`/rotongames${q}`);
+        const data = await res.json();
+        if (data.ok && data.user) {
+          if (data.user.nickname) {
+            nickname = data.user.nickname;
+            localStorage.setItem("roton_nickname", nickname);
+          }
+          if (typeof data.user.chips_balance === "number") {
+            rrBalance = Number(data.user.chips_balance);
+          }
+          updateHeaderUi();
+          logGame(`Synced with backend: ${nickname} (${rrBalance.toFixed(2)} RR).`);
+        }
+      } catch (_) {
+        logGame("Backend offline or unreachable; continuing with local RR state.");
+      }
     }
 
-    async function disconnectReownWallet() {
-      await window.reownDisconnect?.();
+    async function depositUsdtForRr() {
+      const usdt = parseFloat(document.getElementById("usdt-deposit-input").value || "0");
+      if (!usdt || usdt <= 0) return;
+      const rrCredit = usdt * USDT_TO_RR;
+      let txHash = null;
+
+      if (isReownConnected && activeSigner && playerAddress) {
+        const treasury = document.getElementById("treasury-addr-input").value.trim();
+        if (ethers.isAddress(treasury)) {
+          try {
+            const cfg = RRTR_CONFIG[activeChainId];
+            const c = new ethers.Contract(cfg.rrtr, ERC20_ABI, activeSigner);
+            rrtrDecimals = Number(await c.decimals());
+            const tx = await c.transfer(treasury, ethers.parseUnits(String(rrCredit), rrtrDecimals));
+            txHash = tx.hash;
+            await tx.wait();
+          } catch (err) {
+            logGame(`On-chain transfer skipped/failed (${err.message || err}); crediting DB RR.`);
+          }
+        }
+      }
+
+      rrBalance += rrCredit;
+      updateHeaderUi();
+
+      if (playerAddress) {
+        try {
+          await fetch("/rotongames/deposit", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              wallet_address: playerAddress,
+              nickname,
+              chain_id: activeChainId,
+              usdt_amount: usdt,
+              chips_delta: rrCredit,
+              tx_hash: txHash
+            })
+          });
+        } catch (_) {}
+      }
+      logGame(`Deposited ${usdt} USDT → +${rrCredit.toFixed(2)} RR credited to ${nickname}.`);
     }
+
+    async function requestWithdrawal() {
+      const rrAmt = parseFloat(document.getElementById("rr-withdraw-input").value || "0");
+      if (!rrAmt || rrAmt <= 0 || rrAmt > rrBalance) {
+        logGame("Invalid withdrawal amount or insufficient RR balance.", true);
+        return;
+      }
+      const usdtAmt = rrAmt / USDT_TO_RR;
+      rrBalance -= rrAmt;
+      updateHeaderUi();
+
+      if (playerAddress) {
+        try {
+          const res = await fetch("/rotongames/withdraw", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              wallet_address: playerAddress,
+              chain_id: activeChainId,
+              usdt_amount: usdtAmt,
+              chips_delta: -rrAmt
+            })
+          });
+          const data = await res.json();
+          logGame(`Withdrawal queued (#${data.tx_id || "local"}): ${rrAmt} RR (${usdtAmt.toFixed(2)} USDT).`);
+          return;
+        } catch (_) {}
+      }
+      logGame(`Recorded local withdrawal of ${rrAmt} RR (${usdtAmt.toFixed(2)} USDT).`);
+    }
+
+    async function triggerPayout() {
+      try {
+        const res = await fetch("/rotongames/payout", { method: "POST" });
+        const data = await res.json();
+        logGame(data.ok ? `Payout runner finished: ${data.stdout || "OK"}` : `Payout error: ${data.error || data.stderr}`, !data.ok);
+      } catch (err) {
+        logGame(`Payout request failed: ${err.message || err}`, true);
+      }
+    }
+
+    function spendRr(amt, label) {
+      if (amt <= 0 || rrBalance < amt) {
+        logGame(`Insufficient RR balance for ${label} (need ${amt} RR).`, true);
+        return false;
+      }
+      rrBalance -= amt;
+      updateHeaderUi();
+      return true;
+    }
+
+    function gainRr(amt, label) {
+      rrBalance += amt;
+      updateHeaderUi();
+      if (joinedCompId) {
+        const comp = competitions.find(c => c.id === joinedCompId);
+        if (comp) {
+          comp.score += Math.round(amt * 5);
+          renderCompetitions();
+        }
+      }
+      logGame(`+${amt.toFixed(2)} RR won in ${label} (${nickname}).`);
+    }
+
+    function switchTab(tab) {
+      ["table5", "dice", "poker", "flip", "mines", "comp"].forEach(t => {
+        document.getElementById(`tab-${t}`).style.display = t === tab ? "block" : "none";
+        document.getElementById(`nav-${t}`).className = t === tab ? "btn btn-emerald" : "btn btn-secondary";
+      });
+      if (tab === "table5" || tab === "comp") {
+        renderFiveSeatRoster();
+        renderCompetitions();
+      }
+    }
+
+    // ==================== 5-SEAT PRIORITY (REAL FIRST, BOT FILL) ====================
+    function getFiveSeats() {
+      const realNames = [nickname, ...extraRealPlayers].filter(Boolean).slice(0, 5);
+      const seats = [];
+      for (let i = 0; i < 5; i++) {
+        if (i < realNames.length) {
+          seats.push({ seat: i + 1, name: realNames[i], isBot: false });
+        } else {
+          seats.push({ seat: i + 1, name: BOT_POOL[i % BOT_POOL.length], isBot: true });
+        }
+      }
+      return seats;
+    }
+
+    function addSimulatedRealPlayer() {
+      if (extraRealPlayers.length >= 4) {
+        extraRealPlayers = [];
+        logGame("Reset extra real players; bots will fill open seats up to 5.");
+      } else {
+        const n = extraRealPlayers.length + 2;
+        extraRealPlayers.push(`RealPlayer_${n}`);
+        logGame(`Joined RealPlayer_${n} into next open seat (priority over bots).`);
+      }
+      renderFiveSeatRoster();
+    }
+
+    let t5Pot = 0;
+    let t5Active = false;
+    let t5SeatStacks = [0, 0, 0, 0, 0];
+    let t5Folded = [false, false, false, false, false];
+    let t5YourCards = [];
+
+    function renderFiveSeatRoster() {
+      const seats = getFiveSeats();
+      const grid = document.getElementById("table5-seats-grid");
+      if (grid) {
+        grid.innerHTML = seats.map((s, idx) => {
+          const stack = t5SeatStacks[idx] || Number(document.getElementById("table5-buyin")?.value || 50);
+          const folded = t5Folded[idx];
+          return `
+            <div class="p-2.5 rounded-lg bg-slate-950/90 border ${s.isBot ? "border-slate-700" : "border-emerald-400"} text-xs font-mono ${folded ? "opacity-45" : ""}">
+              <div class="flex justify-between items-center">
+                <span class="font-bold ${s.isBot ? "text-sky-300" : "text-emerald-400"}">Seat ${s.seat}: ${s.name}</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] ${s.isBot ? "bg-slate-800 text-slate-300" : "bg-emerald-950 text-emerald-300"}">${s.isBot ? "BOT" : "REAL"}</span>
+              </div>
+              <div class="text-amber-300 mt-1">Stack: ${stack.toFixed(0)} RR</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">${folded ? "Folded" : (t5Active ? "In Hand" : "Ready")}</div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const compPreview = document.getElementById("comp-seats-preview");
+      if (compPreview) {
+        compPreview.innerHTML = seats.map(s => `
+          <div class="p-2 rounded bg-slate-950 border ${s.isBot ? "border-slate-800 text-slate-300" : "border-emerald-500 text-emerald-300"}">
+            Seat ${s.seat}: <strong>${s.name}</strong> (${s.isBot ? "Bot" : "Real"})
+          </div>
+        `).join("");
+      }
+    }
+
+    function startTable5Hand() {
+      const buyin = Math.max(10, Number(document.getElementById("table5-buyin").value || 50));
+      if (!spendRr(buyin, "5-Seat Poker Buy-In")) return;
+
+      const deck = buildShuffledDeck();
+      t5YourCards = deck.splice(0, 2);
+      t5Folded = [false, false, false, false, false];
+      t5SeatStacks = [buyin - 10, buyin - 10, buyin - 10, buyin - 10, buyin - 10];
+      t5Pot = 50; // 10 RR ante per seat across 5 seats
+      t5Active = true;
+
+      document.getElementById("table5-pot-label").textContent = `${t5Pot} RR`;
+      document.getElementById("table5-status-label").textContent = `Ante posted (50 RR pot). Your hole cards: ${t5YourCards.map(c => c.label + c.suit).join(" ")}`;
+      document.getElementById("table5-your-cards").innerHTML = t5YourCards.map(c => {
+        const red = c.suit === "♥" || c.suit === "♦";
+        return `<span class="px-2.5 py-1.5 rounded bg-slate-100 font-bold ${red ? "text-red-600" : "text-slate-900"}">${c.label}${c.suit}</span>`;
+      }).join("");
+
+      document.getElementById("btn-t5-call").disabled = false;
+      document.getElementById("btn-t5-raise").disabled = false;
+      document.getElementById("btn-t5-fold").disabled = false;
+      renderFiveSeatRoster();
+    }
+
+    function playerTable5Action(action) {
+      if (!t5Active) return;
+      const seats = getFiveSeats();
+
+      if (action === "fold") {
+        t5Folded[0] = true;
+        t5Active = false;
+        const winner = seats[1 + Math.floor(Math.random() * 4)];
+        document.getElementById("table5-status-label").textContent = `You folded. ${winner.name} wins ${t5Pot} RR pot.`;
+      } else {
+        const add = action === "raise" ? 20 : 10;
+        t5Pot += add;
+        for (let i = 1; i < 5; i++) {
+          if (Math.random() < 0.2) {
+            t5Folded[i] = true;
+          } else {
+            t5SeatStacks[i] = Math.max(0, t5SeatStacks[i] - 10);
+            t5Pot += 10;
+          }
+        }
+        const highCard = Math.max(...t5YourCards.map(c => c.value));
+        const won = highCard >= 11 || Math.random() < 0.45;
+        t5Active = false;
+        if (won) {
+          gainRr(t5Pot, "5-Seat Poker Table");
+          document.getElementById("table5-status-label").textContent = `${nickname} won the ${t5Pot} RR pot!`;
+        } else {
+          const botWinner = seats.find((s, i) => i > 0 && !t5Folded[i]) || seats[1];
+          document.getElementById("table5-status-label").textContent = `${botWinner.name} took the ${t5Pot} RR pot.`;
+        }
+      }
+
+      document.getElementById("table5-pot-label").textContent = "0 RR";
+      document.getElementById("btn-t5-call").disabled = true;
+      document.getElementById("btn-t5-raise").disabled = true;
+      document.getElementById("btn-t5-fold").disabled = true;
+      renderFiveSeatRoster();
+    }
+
+    // ==================== DICE ====================
+    function getDiceMult(mode) {
+      if (mode === "under49" || mode === "over52") return 2.04;
+      if (mode === "under25") return 4.08;
+      return 98.0;
+    }
+
+    function updateDicePayoutPreview() {
+      const bet = parseFloat(document.getElementById("dice-bet-input").value || "0") || 0;
+      const mult = getDiceMult(document.getElementById("dice-mode-select").value);
+      document.getElementById("dice-win-preview").textContent = `${(bet * mult).toFixed(2)} RR`;
+    }
+
+    async function playDiceRound() {
+      const bet = parseFloat(document.getElementById("dice-bet-input").value || "0");
+      const mode = document.getElementById("dice-mode-select").value;
+      if (!spendRr(bet, "Dice")) return;
+
+      const seed = `${Date.now()}-${Math.random()}-${nickname}`;
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(seed));
+      const hex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+      const roll = (parseInt(hex.slice(0, 8), 16) % 100) + 1;
+
+      const won =
+        (mode === "under49" && roll < 49) ||
+        (mode === "over52" && roll > 52) ||
+        (mode === "under25" && roll < 25) ||
+        (mode === "lucky77" && roll === 77);
+
+      document.getElementById("dice-result-number").textContent = String(roll);
+      document.getElementById("dice-seed-hash").textContent = `SHA-256: ${hex}`;
+      if (won) {
+        const pay = bet * getDiceMult(mode);
+        gainRr(pay, `Dice (${roll})`);
+        document.getElementById("dice-result-status").textContent = `Rolled ${roll} → Won +${pay.toFixed(2)} RR`;
+      } else {
+        document.getElementById("dice-result-status").textContent = `Rolled ${roll} → Lost ${bet.toFixed(2)} RR`;
+      }
+    }
+
+    // ==================== VIDEO POKER ====================
+    const SUITS = ["♠", "♥", "♦", "♣"];
+    const RANKS = [
+      { v: 2, l: "2" }, { v: 3, l: "3" }, { v: 4, l: "4" }, { v: 5, l: "5" },
+      { v: 6, l: "6" }, { v: 7, l: "7" }, { v: 8, l: "8" }, { v: 9, l: "9" },
+      { v: 10, l: "10" }, { v: 11, l: "J" }, { v: 12, l: "Q" }, { v: 13, l: "K" }, { v: 14, l: "A" }
+    ];
+    let pokerDeck = [], pokerHand = [], pokerHeld = [false, false, false, false, false], pokerStage = "idle", pokerBet = 10;
+
+    function buildShuffledDeck() {
+      const d = [];
+      for (const s of SUITS) for (const r of RANKS) d.push({ suit: s, value: r.v, label: r.l });
+      for (let i = d.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [d[i], d[j]] = [d[j], d[i]];
+      }
+      return d;
+    }
+
+    function renderPokerHand() {
+      document.getElementById("poker-hand-container").innerHTML = pokerHand.map((c, i) => {
+        const red = c.suit === "♥" || c.suit === "♦";
+        const held = pokerHeld[i];
+        return `<div class="poker-card ${red ? "red" : ""} ${held ? "held" : ""}" onclick="toggleHold(${i})">
+          <div class="flex justify-between font-bold text-sm"><span>${c.label}</span><span>${c.suit}</span></div>
+          <div class="text-center text-2xl">${c.suit}</div>
+          <div class="text-center text-[10px] font-mono font-bold">${held ? "HELD" : (pokerStage === "dealt" ? "HOLD" : "")}</div>
+        </div>`;
+      }).join("");
+    }
+
+    function toggleHold(i) {
+      if (pokerStage !== "dealt") return;
+      pokerHeld[i] = !pokerHeld[i];
+      renderPokerHand();
+    }
+
+    function pokerDeal() {
+      const bet = parseFloat(document.getElementById("poker-bet-input").value || "0");
+      if (!spendRr(bet, "Video Poker")) return;
+      pokerBet = bet;
+      pokerDeck = buildShuffledDeck();
+      pokerHand = pokerDeck.splice(0, 5);
+      pokerHeld = [false, false, false, false, false];
+      pokerStage = "dealt";
+      renderPokerHand();
+      document.getElementById("poker-status-text").textContent = "Click cards to HOLD, then click Draw Replacements.";
+      document.getElementById("btn-poker-draw").disabled = false;
+      document.getElementById("btn-poker-deal").disabled = true;
+    }
+
+    function pokerDraw() {
+      if (pokerStage !== "dealt") return;
+      for (let i = 0; i < 5; i++) if (!pokerHeld[i]) pokerHand[i] = pokerDeck.shift();
+      pokerStage = "idle";
+      renderPokerHand();
+      const vals = pokerHand.map(c => c.value).sort((a, b) => a - b);
+      const suits = pokerHand.map(c => c.suit);
+      const flush = suits.every(s => s === suits[0]);
+      const straight = vals.every((v, i) => i === 0 || v === vals[i - 1] + 1);
+      const cnt = {};
+      vals.forEach(v => { cnt[v] = (cnt[v] || 0) + 1; });
+      const freq = Object.values(cnt).sort((a, b) => b - a);
+      let mult = 0, label = "No Pair";
+      if (flush && straight && vals[4] === 14) { mult = 250; label = "Royal Flush"; }
+      else if (flush && straight) { mult = 50; label = "Straight Flush"; }
+      else if (freq[0] === 4) { mult = 25; label = "Four of a Kind"; }
+      else if (freq[0] === 3 && freq[1] === 2) { mult = 9; label = "Full House"; }
+      else if (flush) { mult = 6; label = "Flush"; }
+      else if (straight) { mult = 4; label = "Straight"; }
+      else if (freq[0] === 3) { mult = 3; label = "Three of a Kind"; }
+      else if (freq[0] === 2 && freq[1] === 2) { mult = 2; label = "Two Pair"; }
+      else if (Object.entries(cnt).some(([k, v]) => v === 2 && Number(k) >= 11)) { mult = 1; label = "Jacks or Better"; }
+
+      if (mult > 0) {
+        const win = pokerBet * mult;
+        gainRr(win, `Video Poker (${label})`);
+        document.getElementById("poker-status-text").textContent = `${label}! +${win.toFixed(2)} RR`;
+      } else {
+        document.getElementById("poker-status-text").textContent = `${label} (-${pokerBet.toFixed(2)} RR)`;
+      }
+      document.getElementById("btn-poker-draw").disabled = true;
+      document.getElementById("btn-poker-deal").disabled = false;
+    }
+
+    // ==================== COIN FLIP ====================
+    function playCoinFlip() {
+      const bet = parseFloat(document.getElementById("flip-bet-input").value || "0");
+      const pick = document.getElementById("flip-side-select").value;
+      if (!spendRr(bet, "Coin Flip")) return;
+      const out = Math.random() < 0.5 ? "HEADS" : "TAILS";
+      if (out === pick) {
+        const win = bet * 1.96;
+        gainRr(win, `Coin Flip (${out})`);
+        document.getElementById("flip-result-label").textContent = `${out} — Won +${win.toFixed(2)} RR!`;
+      } else {
+        document.getElementById("flip-result-label").textContent = `${out} — Lost ${bet.toFixed(2)} RR`;
+      }
+    }
+
+    // ==================== MINES ====================
+    let minesActive = false, minesBet = 10, minesMult = 1.0, minesSafe = 0, mineSet = new Set(), openedSet = new Set();
+
+    function startMinesGame() {
+      const bet = parseFloat(document.getElementById("mines-bet-input").value || "0");
+      const count = Number(document.getElementById("mines-count-select").value || 5);
+      if (!spendRr(bet, "Mines")) return;
+      minesBet = bet;
+      minesMult = 1.0;
+      minesSafe = 0;
+      minesActive = true;
+      mineSet = new Set();
+      openedSet = new Set();
+      while (mineSet.size < count) mineSet.add(Math.floor(Math.random() * 25));
+      document.getElementById("btn-mines-cashout").disabled = false;
+      document.getElementById("mines-status-label").textContent = `Multiplier: 1.00x · Safe picks: 0`;
+      renderMinesGrid();
+    }
+
+    function renderMinesGrid() {
+      const g = document.getElementById("mines-grid");
+      g.innerHTML = Array.from({ length: 25 }, (_, i) => {
+        const isOpen = openedSet.has(i);
+        const isMine = !minesActive && mineSet.has(i);
+        let txt = "?", cls = "btn-secondary";
+        if (isOpen) { txt = "💎"; cls = "btn-emerald"; }
+        else if (isMine) { txt = "💣"; cls = "btn-danger"; }
+        return `<button class="btn ${cls} h-11 text-base" onclick="clickMineTile(${i})">${txt}</button>`;
+      }).join("");
+    }
+
+    function clickMineTile(i) {
+      if (!minesActive || openedSet.has(i)) return;
+      if (mineSet.has(i)) {
+        minesActive = false;
+        document.getElementById("btn-mines-cashout").disabled = true;
+        document.getElementById("mines-status-label").textContent = `Hit a mine on tile ${i + 1}! Lost ${minesBet.toFixed(2)} RR.`;
+        renderMinesGrid();
+        return;
+      }
+      openedSet.add(i);
+      minesSafe += 1;
+      minesMult = Number((minesMult * 1.18).toFixed(2));
+      document.getElementById("mines-status-label").textContent = `Multiplier: ${minesMult.toFixed(2)}x · Safe picks: ${minesSafe} (Est: ${(minesBet * minesMult).toFixed(2)} RR)`;
+      renderMinesGrid();
+    }
+
+    function cashoutMines() {
+      if (!minesActive || minesSafe === 0) return;
+      const win = minesBet * minesMult;
+      minesActive = false;
+      document.getElementById("btn-mines-cashout").disabled = true;
+      gainRr(win, `Mines (${minesMult.toFixed(2)}x)`);
+      document.getElementById("mines-status-label").textContent = `Cashed out +${win.toFixed(2)} RR at ${minesMult.toFixed(2)}x!`;
+      renderMinesGrid();
+    }
+
+    // ==================== COMPETITIONS ====================
+    function renderCompetitions() {
+      document.getElementById("competitions-grid").innerHTML = competitions.map(c => {
+        const joined = joinedCompId === c.id;
+        return `<div class="p-4 rounded-xl bg-slate-950 border ${joined ? "border-emerald-500" : "border-slate-800"} space-y-2">
+          <div class="flex justify-between items-center">
+            <strong class="text-sm text-slate-100">${c.title}</strong>
+            <span class="badge">Pool: ${c.poolRr} RR</span>
+          </div>
+          <div class="text-xs font-mono text-slate-400">Entry: ${c.entryRr} RR · ${nickname} Score: <strong class="text-emerald-400">${c.score}</strong></div>
+          <button class="btn ${joined ? "btn-emerald" : ""} w-full" onclick="joinComp('${c.id}')">${joined ? "Joined (5 Seats Active)" : `Enter (${c.entryRr} RR)`}</button>
+        </div>`;
+      }).join("");
+    }
+
+    function joinComp(id) {
+      const c = competitions.find(x => x.id === id);
+      if (!c || joinedCompId === id) return;
+      if (!spendRr(c.entryRr, `Competition Entry (${c.title})`)) return;
+      c.poolRr += c.entryRr;
+      joinedCompId = id;
+      renderCompetitions();
+      logGame(`Joined "${c.title}" as ${nickname} with 5-seat real-first + bot-fill roster.`);
+    }
+
+    // ==================== WALLET & INIT ====================
+    function connectReownWallet() { window.reownOpenModal?.(); }
+    async function disconnectReownWallet() { await window.reownDisconnect?.(); }
 
     window.onReownAccountChange = async function (state) {
       const connBtn = document.getElementById("btn-connect-wallet");
       const discBtn = document.getElementById("btn-disconnect-wallet");
-
       if (state?.isConnected && state?.address) {
         isReownConnected = true;
         playerAddress = state.address;
@@ -463,10 +952,8 @@
         connBtn.textContent = `${playerAddress.slice(0, 6)}...${playerAddress.slice(-4)}`;
         connBtn.className = "btn btn-secondary";
         discBtn.style.display = "inline-flex";
-        document.getElementById("player-addr-label").textContent = `${playerAddress.slice(0, 6)}...${playerAddress.slice(-4)}`;
-        document.getElementById("wallet-source-label").textContent = "Connected via Reown AppKit";
-        await refreshRrtrBalance();
-        logGame(`Reown wallet connected: ${playerAddress}`);
+        updateHeaderUi();
+        await syncBackendState();
       } else {
         isReownConnected = false;
         activeSigner = null;
@@ -474,9 +961,7 @@
         connBtn.textContent = "Connect Wallet";
         connBtn.className = "btn btn-emerald";
         discBtn.style.display = "none";
-        document.getElementById("player-addr-label").textContent = "Not Connected";
-        document.getElementById("rrtr-balance-label").textContent = "0.0000 RRTR";
-        await loadSavedRotonWallet();
+        updateHeaderUi();
       }
     };
 
@@ -484,371 +969,25 @@
       if (!RRTR_CONFIG[chainId]) return;
       activeChainId = chainId;
       document.getElementById("chain-select").value = String(chainId);
-      if (isReownConnected) {
-        activeSigner = await window.getReownEthersSigner?.();
-      }
-      await refreshRrtrBalance();
+      if (isReownConnected) activeSigner = await window.getReownEthersSigner?.();
     };
 
     async function switchGameChain() {
       activeChainId = Number(document.getElementById("chain-select").value);
-      const cfg = RRTR_CONFIG[activeChainId];
-      document.getElementById("rrtr-contract-label").textContent = `${cfg.rrtr.slice(0, 8)}...${cfg.rrtr.slice(-4)}`;
       if (isReownConnected) {
         await window.reownSwitchNetwork?.(activeChainId);
         activeSigner = await window.getReownEthersSigner?.();
-      } else if (activeSigner?.privateKey) {
-        activeSigner = new ethers.Wallet(activeSigner.privateKey, new ethers.JsonRpcProvider(cfg.rpc));
       }
-      await refreshRrtrBalance();
-    }
-
-    async function refreshRrtrBalance() {
-      const cfg = RRTR_CONFIG[activeChainId];
-      document.getElementById("rrtr-contract-label").textContent = `${cfg.rrtr.slice(0, 8)}...${cfg.rrtr.slice(-4)}`;
-      if (!playerAddress) return;
-      try {
-        const pub = new ethers.JsonRpcProvider(cfg.rpc);
-        const c = new ethers.Contract(cfg.rrtr, ERC20_ABI, pub);
-        rrtrDecimals = Number(await c.decimals());
-        const bal = await c.balanceOf(playerAddress);
-        document.getElementById("rrtr-balance-label").textContent = `${Number(ethers.formatUnits(bal, rrtrDecimals)).toFixed(4)} RRTR`;
-      } catch (_) {
-        document.getElementById("rrtr-balance-label").textContent = "RPC Offline";
-      }
-    }
-
-    async function debitBetAmount(amountRrtr, reasonLabel) {
-      const mode = document.getElementById("play-mode-select").value;
-      if (mode === "practice") {
-        if (practiceBalance < amountRrtr) {
-          throw new Error(`Insufficient practice chips (need ${amountRrtr} RRTR).`);
-        }
-        practiceBalance -= amountRrtr;
-        sessionNet -= amountRrtr;
-        updateBalancesUi();
-        return "practice-tx";
-      }
-
-      if (!activeSigner || !playerAddress) {
-        throw new Error("Connect a wallet via Reown first for Live On-Chain RRTR mode.");
-      }
-      const treasury = document.getElementById("treasury-addr-input").value.trim();
-      if (!ethers.isAddress(treasury)) {
-        throw new Error("Enter a valid House/Escrow 0x address before placing live RRTR bets.");
-      }
-      const cfg = RRTR_CONFIG[activeChainId];
-      const rrtrContract = new ethers.Contract(cfg.rrtr, ERC20_ABI, activeSigner);
-      const weiAmt = ethers.parseUnits(String(amountRrtr), rrtrDecimals);
-      const pub = new ethers.JsonRpcProvider(cfg.rpc);
-      const readContract = new ethers.Contract(cfg.rrtr, ERC20_ABI, pub);
-      const bal = await readContract.balanceOf(playerAddress);
-      if (bal < weiAmt) {
-        throw new Error(`Insufficient on-chain RRTR balance on ${cfg.name}.`);
-      }
-      logGame(`[ON-CHAIN] Sending ${amountRrtr} RRTR (${reasonLabel})...`);
-      const tx = await rrtrContract.transfer(treasury, weiAmt);
-      logGame(`[ON-CHAIN] Tx submitted: ${tx.hash}`);
-      const receipt = await tx.wait();
-      if (!receipt || receipt.status === 0) {
-        throw new Error("On-chain RRTR bet transaction reverted.");
-      }
-      await refreshRrtrBalance();
-      return tx.hash;
-    }
-
-    function creditWinAmount(amountRrtr, reasonLabel) {
-      const mode = document.getElementById("play-mode-select").value;
-      if (mode === "practice") {
-        practiceBalance += amountRrtr;
-        sessionNet += amountRrtr;
-        updateBalancesUi();
-      } else {
-        sessionNet += amountRrtr;
-        updateBalancesUi();
-        logGame(`[PAYOUT QUEUED] Player won +${amountRrtr.toFixed(2)} RRTR (${reasonLabel}). Treasury payout ready.`);
-      }
-    }
-
-    function awardCompetitionPoints(points, label) {
-      if (!joinedCompId) return;
-      const comp = competitions.find(c => c.id === joinedCompId);
-      if (!comp) return;
-      const tag = playerAddress ? `${playerAddress.slice(0, 6)}...${playerAddress.slice(-4)}` : "You (Guest)";
-      let row = comp.players.find(p => p.addr === tag);
-      if (!row) {
-        row = { addr: tag, plays: 0, score: 0 };
-        comp.players.push(row);
-      }
-      row.plays += 1;
-      row.score += Math.round(points);
-      comp.players.sort((a, b) => b.score - a.score);
-      logGame(`[COMPETITION] +${Math.round(points)} pts in "${comp.title}" (${label})`);
-      renderCompetitions();
-    }
-
-    // ==================== GAME 1: DICE ====================
-    function getDiceMultiplier(mode) {
-      if (mode === "under49" || mode === "over52") return 2.04;
-      if (mode === "under25") return 4.08;
-      if (mode === "lucky77") return 98.0;
-      return 2.0;
-    }
-
-    function updateDicePayoutPreview() {
-      const bet = parseFloat(document.getElementById("dice-bet-input").value || "0") || 0;
-      const mult = getDiceMultiplier(document.getElementById("dice-mode-select").value);
-      document.getElementById("dice-win-preview").textContent = `${(bet * mult).toFixed(2)} RRTR`;
-    }
-
-    async function sha256Hex(str) {
-      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
-      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
-    }
-
-    async function playDiceRound() {
-      const btn = document.getElementById("btn-roll-dice");
-      const bet = parseFloat(document.getElementById("dice-bet-input").value || "0");
-      const mode = document.getElementById("dice-mode-select").value;
-      if (!bet || bet <= 0) return;
-
-      btn.disabled = true;
-      try {
-        await debitBetAmount(bet, `Dice ${mode}`);
-        const seed = `${Date.now()}-${Math.random()}-${playerAddress || "guest"}`;
-        const hash = await sha256Hex(seed);
-        const roll = (parseInt(hash.slice(0, 8), 16) % 100) + 1;
-
-        let won = false;
-        if (mode === "under49" && roll < 49) won = true;
-        if (mode === "over52" && roll > 52) won = true;
-        if (mode === "under25" && roll < 25) won = true;
-        if (mode === "lucky77" && roll === 77) won = true;
-
-        const numEl = document.getElementById("dice-result-number");
-        const statusEl = document.getElementById("dice-result-status");
-        numEl.textContent = String(roll);
-        document.getElementById("dice-seed-hash").textContent = `Provably Fair SHA-256: ${hash}`;
-
-        if (won) {
-          const payout = bet * getDiceMultiplier(mode);
-          numEl.style.color = "#34d399";
-          statusEl.textContent = `WIN! Rolled ${roll} → +${payout.toFixed(2)} RRTR`;
-          statusEl.style.color = "#34d399";
-          creditWinAmount(payout, `Dice roll ${roll}`);
-          awardCompetitionPoints(payout * 10, `Dice Win (${roll})`);
-          logGame(`Dice WIN: rolled ${roll}, won +${payout.toFixed(2)} RRTR.`);
-        } else {
-          numEl.style.color = "#f87171";
-          statusEl.textContent = `Rolled ${roll} — Lost ${bet.toFixed(2)} RRTR. Try again!`;
-          statusEl.style.color = "#f87171";
-          awardCompetitionPoints(bet * 2, `Dice Participation`);
-          logGame(`Dice loss: rolled ${roll} (-${bet.toFixed(2)} RRTR).`, true);
-        }
-      } catch (err) {
-        logGame(`Dice error: ${err.message || err}`, true);
-      } finally {
-        btn.disabled = false;
-      }
-    }
-
-    // ==================== GAME 2: VIDEO POKER ====================
-    const SUITS = ["♠", "♥", "♦", "♣"];
-    const RANKS = [
-      { v: 2, l: "2" }, { v: 3, l: "3" }, { v: 4, l: "4" }, { v: 5, l: "5" },
-      { v: 6, l: "6" }, { v: 7, l: "7" }, { v: 8, l: "8" }, { v: 9, l: "9" },
-      { v: 10, l: "10" }, { v: 11, l: "J" }, { v: 12, l: "Q" }, { v: 13, l: "K" }, { v: 14, l: "A" }
-    ];
-
-    function buildShuffledDeck() {
-      const deck = [];
-      for (const s of SUITS) {
-        for (const r of RANKS) deck.push({ suit: s, value: r.v, label: r.l });
-      }
-      for (let i = deck.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [deck[i], deck[j]] = [deck[j], deck[i]];
-      }
-      return deck;
-    }
-
-    function renderPokerCards() {
-      const container = document.getElementById("poker-hand-container");
-      container.innerHTML = pokerHand.map((c, idx) => {
-        const isRed = c.suit === "♥" || c.suit === "♦";
-        const held = pokerHeld[idx];
-        return `
-          <div class="poker-card ${isRed ? "red" : ""} ${held ? "held" : ""}" onclick="togglePokerHold(${idx})">
-            <div class="flex justify-between font-bold text-base">
-              <span>${c.label}</span><span>${c.suit}</span>
-            </div>
-            <div class="text-center text-3xl">${c.suit}</div>
-            <div class="text-center text-[10px] font-mono font-bold ${held ? "text-emerald-600" : "text-slate-400"}">
-              ${held ? "HELD" : (pokerStage === "dealt" ? "CLICK HOLD" : "")}
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function togglePokerHold(idx) {
-      if (pokerStage !== "dealt") return;
-      pokerHeld[idx] = !pokerHeld[idx];
-      renderPokerCards();
-    }
-
-    async function pokerDeal() {
-      const bet = parseFloat(document.getElementById("poker-bet-input").value || "0");
-      if (!bet || bet <= 0) return;
-      const dealBtn = document.getElementById("btn-poker-deal");
-      dealBtn.disabled = true;
-      try {
-        await debitBetAmount(bet, "Video Poker Deal");
-        activePokerBet = bet;
-        pokerDeck = buildShuffledDeck();
-        pokerHand = pokerDeck.splice(0, 5);
-        pokerHeld = [false, false, false, false, false];
-        pokerStage = "dealt";
-        renderPokerCards();
-        document.getElementById("poker-status-text").textContent = "Select cards to HOLD, then click Draw Replacements.";
-        document.getElementById("poker-status-text").style.color = "#fbbf24";
-        document.getElementById("btn-poker-draw").disabled = false;
-      } catch (err) {
-        logGame(`Poker deal error: ${err.message || err}`, true);
-        dealBtn.disabled = false;
-      }
-    }
-
-    function evaluatePokerHand(hand) {
-      const vals = hand.map(c => c.value).sort((a, b) => a - b);
-      const suits = hand.map(c => c.suit);
-      const isFlush = suits.every(s => s === suits[0]);
-      const isWheel = JSON.stringify(vals) === JSON.stringify([2, 3, 4, 5, 14]);
-      const isRegularStraight = vals.every((v, i) => i === 0 || v === vals[i - 1] + 1);
-      const isStraight = isWheel || isRegularStraight;
-
-      const counts = {};
-      vals.forEach(v => { counts[v] = (counts[v] || 0) + 1; });
-      const freq = Object.values(counts).sort((a, b) => b - a);
-
-      if (isFlush && JSON.stringify(vals) === JSON.stringify([10, 11, 12, 13, 14])) return { name: "ROYAL FLUSH", mult: 250 };
-      if (isFlush && isStraight) return { name: "STRAIGHT FLUSH", mult: 50 };
-      if (freq[0] === 4) return { name: "FOUR OF A KIND", mult: 25 };
-      if (freq[0] === 3 && freq[1] === 2) return { name: "FULL HOUSE", mult: 9 };
-      if (isFlush) return { name: "FLUSH", mult: 6 };
-      if (isStraight) return { name: "STRAIGHT", mult: 4 };
-      if (freq[0] === 3) return { name: "THREE OF A KIND", mult: 3 };
-      if (freq[0] === 2 && freq[1] === 2) return { name: "TWO PAIR", mult: 2 };
-      const highPair = Object.entries(counts).some(([val, cnt]) => cnt === 2 && Number(val) >= 11);
-      if (highPair) return { name: "JACKS OR BETTER", mult: 1 };
-      return { name: "No Winning Hand", mult: 0 };
-    }
-
-    function pokerDraw() {
-      if (pokerStage !== "dealt") return;
-      for (let i = 0; i < 5; i++) {
-        if (!pokerHeld[i]) pokerHand[i] = pokerDeck.shift();
-      }
-      pokerStage = "idle";
-      renderPokerCards();
-
-      const res = evaluatePokerHand(pokerHand);
-      const statusEl = document.getElementById("poker-status-text");
-      if (res.mult > 0) {
-        const winAmt = activePokerBet * res.mult;
-        statusEl.textContent = `${res.name}! Won +${winAmt.toFixed(2)} RRTR (${res.mult}x)`;
-        statusEl.style.color = "#34d399";
-        creditWinAmount(winAmt, `Poker ${res.name}`);
-        awardCompetitionPoints(winAmt * 15, `Poker ${res.name}`);
-        logGame(`Poker WIN: ${res.name} → +${winAmt.toFixed(2)} RRTR.`);
-      } else {
-        statusEl.textContent = `No winning hand (-${activePokerBet.toFixed(2)} RRTR).`;
-        statusEl.style.color = "#f87171";
-        awardCompetitionPoints(activePokerBet * 2, "Poker Hand Played");
-        logGame(`Poker hand ended with no payout.`, true);
-      }
-
-      document.getElementById("btn-poker-draw").disabled = true;
-      document.getElementById("btn-poker-deal").disabled = false;
-    }
-
-    // ==================== GAME 3: COMPETITIONS ====================
-    function renderCompetitions() {
-      const grid = document.getElementById("competitions-grid");
-      grid.innerHTML = competitions.map(c => {
-        const isJoined = joinedCompId === c.id;
-        return `
-          <div class="p-4 rounded-xl bg-slate-950 border ${isJoined ? "border-emerald-500" : "border-slate-800"} space-y-2">
-            <div class="flex justify-between items-start">
-              <strong class="text-sm text-slate-100">${c.title}</strong>
-              <span class="badge">Ends: ${c.endsIn}</span>
-            </div>
-            <div class="text-xs font-mono text-slate-400">
-              Entry Fee: <strong class="text-amber-300">${c.entryFee} RRTR</strong> ·
-              Prize Pool: <strong class="text-emerald-400">${c.poolRrtr} RRTR</strong>
-            </div>
-            <button class="btn ${isJoined ? "btn-emerald" : ""} w-full mt-2" onclick="joinCompetition('${c.id}')">
-              ${isJoined ? "Active Tournament ✓ (Play Dice/Poker to Score)" : `Enter Tournament (${c.entryFee} RRTR)`}
-            </button>
-          </div>
-        `;
-      }).join("");
-
-      const activeComp = competitions.find(c => c.id === joinedCompId) || competitions[0];
-      const tbody = document.getElementById("leaderboard-tbody");
-      const splits = [0.5, 0.3, 0.2];
-      tbody.innerHTML = activeComp.players.map((p, i) => {
-        const estPrize = i < 3 ? (activeComp.poolRrtr * splits[i]).toFixed(2) + " RRTR" : "—";
-        return `
-          <tr>
-            <td class="py-2 font-bold text-amber-300">#${i + 1}</td>
-            <td class="py-2 text-slate-200">${p.addr}</td>
-            <td class="py-2 text-slate-400">${p.plays}</td>
-            <td class="py-2 font-bold text-sky-300">${p.score} pts</td>
-            <td class="py-2 font-bold text-emerald-400">${estPrize}</td>
-          </tr>
-        `;
-      }).join("");
-    }
-
-    async function joinCompetition(compId) {
-      const comp = competitions.find(c => c.id === compId);
-      if (!comp || joinedCompId === compId) return;
-      try {
-        await debitBetAmount(comp.entryFee, `Enter ${comp.title}`);
-        comp.poolRrtr += comp.entryFee;
-        joinedCompId = comp.id;
-        document.getElementById("active-comp-pill").textContent = `Active Tournament: ${comp.title}`;
-        awardCompetitionPoints(50, "Entry Bonus");
-        logGame(`Joined competition "${comp.title}"! All Dice & Poker rounds now earn leaderboard points.`);
-        renderCompetitions();
-      } catch (err) {
-        logGame(`Tournament entry failed: ${err.message || err}`, true);
-      }
-    }
-
-    function createCustomCompetition() {
-      const title = prompt("Tournament Name:", "RRTR Nightly Showdown");
-      if (!title) return;
-      const fee = Math.max(1, Number(prompt("Entry Fee in RRTR:", "25") || "25"));
-      const id = "comp-" + Date.now();
-      competitions.unshift({
-        id,
-        title,
-        entryFee: fee,
-        poolRrtr: fee * 2,
-        endsIn: "12h 00m",
-        players: [{ addr: "0xHouse...Seed", plays: 1, score: 100 }]
-      });
-      renderCompetitions();
-      logGame(`Created tournament "${title}" (${fee} RRTR entry).`);
     }
 
     window.addEventListener("DOMContentLoaded", async () => {
+      updateHeaderUi();
+      updateDepositPreview();
       updateDicePayoutPreview();
-      updateBalancesUi();
+      renderFiveSeatRoster();
       renderCompetitions();
-      await loadSavedRotonWallet();
+      renderMinesGrid();
+      await syncBackendState();
     });
   </script>
 </body>
