@@ -183,206 +183,86 @@
   </style>
 </head>
 <body>
-
-  <a
-  href="https://raw.githubusercontent.com/rotonserver/rotongames/main/RotonGames-signed.apk"
-  download="RotonGames-signed.apk"
-  style="display:inline-block;padding:12px 20px;background:#16a34a;color:#ffffff;text-decoration:none;border-radius:8px;font-family:sans-serif;font-weight:600;"
->
-  Download RotonGames-signed.apk
-  </
-    a>
-
-      <div class="flex flex-wrap items-center gap-3">
-          <div class="flex items-center gap-2.5 pr-1">
-            <a href="https://discord.gg/2yeZHSzt9e" target="_blank" rel="noopener noreferrer" aria-label="Join our Discord" class="inline-flex items-center justify-center rounded-lg border border-slate-800 bg-slate-900/90 p-1.5 hover:border-indigo-500/60 hover:bg-slate-800 transition">
-              <svg width="24" height="24" viewBox="0 0 127.14 96.36" fill="#5865F2" xmlns="http://www.w3.org/2000/svg">
-                <path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/>
-              </svg>
-            </a>
-            <a href="https://t.me/rotonserver" target="_blank" rel="noopener noreferrer" aria-label="Join our Telegram" style="display: inline-flex; align-items: center;" class="inline-flex items-center justify-center rounded-lg border border-slate-800 bg-slate-900/90 p-1.5 hover:border-sky-500/60 hover:bg-slate-800 transition">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="#24A1DE" xmlns="http://www.w3.org/2000/svg">
-                <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/>
-              </svg>
-            </a>
-          </div>
-
-  
-<!-- ==================== GEMINI AI ASSISTANT ==================== -->
-<section id="gemini-ai-widget" class="card space-y-3">
-  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-    <div>
-      <h2 class="text-base font-bold text-sky-300">Gemini AI Assistant</h2>
-      <p class="text-xs text-slate-400">
-        Ask about poker hands, odds, RR bankroll tips, or console features (<span class="font-mono text-slate-300">models/gemini-3.5-flash-lite</span>).
-      </p>
-    </div>
-    <div class="flex items-center gap-2">
-      <input
-        id="gemini-api-key-input"
-        type="password"
-        placeholder="Paste Gemini API Key"
-        class="w-48 text-xs font-mono"
-        onchange="saveGeminiApiKey()"
-      />
-      <button type="button" class="btn btn-secondary !py-1.5 !px-2.5 text-xs" onclick="saveGeminiApiKey()">
-        Save Key
-      </button>
-    </div>
-  </div>
-
-  <div id="gemini-chat-output" class="bg-slate-950 border border-slate-800 rounded-lg p-3 h-40 overflow-y-auto text-xs space-y-2">
-    <div class="text-slate-400 font-mono">
-      Enter your Gemini API key above, then ask a question or click a quick prompt.
-    </div>
-  </div>
-
-  <div class="flex flex-wrap gap-1.5">
-    <button type="button" class="btn btn-secondary !py-1 !px-2.5 text-[11px]" onclick="askGeminiQuick('Give me a quick 5-card poker round strategy tip for my current RR bankroll.')">
-      Poker Round Tip
-    </button>
-    <button type="button" class="btn btn-secondary !py-1 !px-2.5 text-[11px]" onclick="askGeminiQuick('Explain the odds and payout multiplier choices in RR Dice and Video Poker.')">
-      Odds &amp; Payouts
-    </button>
-    <button type="button" class="btn btn-secondary !py-1 !px-2.5 text-[11px]" onclick="askGeminiQuick('How can I manage my RR balance safely across deposits, games, and withdrawals?')">
-      Bankroll Check
-    </button>
-  </div>
-
-  <div class="flex gap-2">
-    <input
-      id="gemini-prompt-input"
-      type="text"
-      placeholder="Ask Gemini AI anything..."
-      class="flex-1 text-xs"
-      onkeydown="if (event.key === 'Enter') sendGeminiPrompt()"
-    />
-    <button id="btn-gemini-send" type="button" class="btn btn-emerald !py-1.5 !px-3 text-xs" onclick="sendGeminiPrompt()">
-      Ask Gemini
-    </button>
-  </div>
-</section>
-
-<script>
-  const GEMINI_MODEL = "models/gemini-3.5-flash-lite";
-  const GEMINI_KEY_STORAGE = "roton_gemini_api_key";
-
-  function getGeminiApiKey() {
-    const inputEl = document.getElementById("gemini-api-key-input");
-    const fromInput = (inputEl?.value || "").trim();
-    if (fromInput) return fromInput;
-    return (localStorage.getItem(GEMINI_KEY_STORAGE) || "").trim();
-  }
-
-  function saveGeminiApiKey() {
-    const inputEl = document.getElementById("gemini-api-key-input");
-    const key = (inputEl?.value || "").trim();
-    if (!key) {
-      localStorage.removeItem(GEMINI_KEY_STORAGE);
-      window.logGame?.("Cleared saved Gemini API key.");
-      return;
-    }
-    localStorage.setItem(GEMINI_KEY_STORAGE, key);
-    window.logGame?.("Saved Gemini API key locally in browser.");
-  }
-
-  function appendGeminiBubble(role, text, isError = false) {
-    const box = document.getElementById("gemini-chat-output");
-    if (!box) return;
-    const row = document.createElement("div");
-    row.className = isError
-      ? "text-rose-400 font-mono"
-      : role === "user"
-      ? "text-amber-300 font-mono"
-      : "text-slate-100 whitespace-pre-wrap leading-relaxed";
-    row.textContent = role === "user" ? `You: ${text}` : isError ? `Error: ${text}` : `Gemini: ${text}`;
-    box.appendChild(row);
-    box.scrollTop = box.scrollHeight;
-  }
-
-  function buildGeminiContextPrompt(userPrompt) {
-    const nick = typeof nickname !== "undefined" ? nickname : "GuestPlayer";
-    const bal = typeof rrBalance !== "undefined" ? Number(rrBalance).toFixed(2) : "1000.00";
-    const chain = typeof activeChainId !== "undefined" ? activeChainId : 56;
-    const roundInfo = typeof t5Round !== "undefined" && t5Round > 0
-      ? `Active 5-Seat Poker Round ${t5Round}/4 with pot ${typeof t5Pot !== "undefined" ? t5Pot : 0} RR.`
-      : "No active 5-Seat Poker hand.";
-
-    return [
-      "You are the helpful assistant inside the ROTON RR Game Console (rate: 1 USDT = 100 RR).",
-      `Current player state: nickname="${nick}", RR balance=${bal} RR, chainId=${chain}. ${roundInfo}`,
-      "Keep responses concise, practical, and easy to read on mobile.",
-      "",
-      `User question: ${userPrompt}`
-    ].join("\n");
-  }
-
-  async function askGeminiQuick(promptText) {
-    const inputEl = document.getElementById("gemini-prompt-input");
-    if (inputEl) inputEl.value = promptText;
-    await sendGeminiPrompt();
-  }
-
-  async function sendGeminiPrompt() {
-    const inputEl = document.getElementById("gemini-prompt-input");
-    const btnEl = document.getElementById("btn-gemini-send");
-    const promptText = (inputEl?.value || "").trim();
-
-    if (!promptText) return;
-
-    const apiKey = getGeminiApiKey();
-    if (!apiKey) {
-      appendGeminiBubble("assistant", "Please enter and save a Gemini API key first.", true);
-      return;
-    }
-
-    appendGeminiBubble("user", promptText);
-    if (inputEl) inputEl.value = "";
-    if (btnEl) btnEl.disabled = true;
-
-    try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [
-            {
-              role: "user",
-              parts: [{ text: buildGeminiContextPrompt(promptText) }]
-            }
-          ]
-        })
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data?.error?.message || `HTTP ${res.status}`);
-      }
-
-      const replyText =
-        data?.candidates?.[0]?.content?.parts
-          ?.map((p) => p?.text || "")
-          .join("")
-          .trim() || "No response text returned.";
-
-      appendGeminiBubble("assistant", replyText);
-    } catch (err) {
-      appendGeminiBubble("assistant", err.message || String(err), true);
-    } finally {
-      if (btnEl) btnEl.disabled = false;
-    }
-  }
-
-  window.addEventListener("DOMContentLoaded", () => {
-    const savedKey = localStorage.getItem(GEMINI_KEY_STORAGE) || "";
-    const keyInput = document.getElementById("gemini-api-key-input");
-    if (keyInput && savedKey) keyInput.value = savedKey;
-  });
-</script>
-
-  
   <div class="shell">
+    <!-- TOP APK DOWNLOAD & COMMUNITY BAR -->
+    <div class="card flex flex-wrap items-center justify-between gap-3">
+      <a
+        href="https://raw.githubusercontent.com/rotonserver/rotongames/main/RotonGames-signed.apk"
+        download="RotonGames-signed.apk"
+        style="display:inline-block;padding:12px 20px;background:#16a34a;color:#ffffff;text-decoration:none;border-radius:8px;font-family:sans-serif;font-weight:600;"
+      >
+        Download RotonGames-signed.apk
+      </a>
+
+      <div class="flex items-center gap-2.5">
+        <a href="https://discord.gg/2yeZHSzt9e" target="_blank" rel="noopener noreferrer" aria-label="Join our Discord" class="inline-flex items-center justify-center rounded-lg border border-slate-800 bg-slate-900/90 p-1.5 hover:border-indigo-500/60 hover:bg-slate-800 transition">
+          <svg width="24" height="24" viewBox="0 0 127.14 96.36" fill="#5865F2" xmlns="http://www.w3.org/2000/svg">
+            <path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/>
+          </svg>
+        </a>
+        <a href="https://t.me/rotonserver" target="_blank" rel="noopener noreferrer" aria-label="Join our Telegram" class="inline-flex items-center justify-center rounded-lg border border-slate-800 bg-slate-900/90 p-1.5 hover:border-sky-500/60 hover:bg-slate-800 transition">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="#24A1DE" xmlns="http://www.w3.org/2000/svg">
+            <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/>
+          </svg>
+        </a>
+      </div>
+    </div>
+
+    <!-- ==================== GEMINI AI ASSISTANT ==================== -->
+    <section id="gemini-ai-widget" class="card space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-bold text-sky-300">Gemini AI Assistant</h2>
+          <p class="text-xs text-slate-400">
+            Ask about poker hands, odds, RR bankroll tips, or console features (<span class="font-mono text-slate-300">models/gemini-3.5-flash-lite</span>).
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <input
+            id="gemini-api-key-input"
+            type="password"
+            placeholder="Paste Gemini API Key"
+            class="w-48 text-xs font-mono"
+            onchange="saveGeminiApiKey()"
+          />
+          <button type="button" class="btn btn-secondary !py-1.5 !px-2.5 text-xs" onclick="saveGeminiApiKey()">
+            Save Key
+          </button>
+        </div>
+      </div>
+
+      <div id="gemini-chat-output" class="bg-slate-950 border border-slate-800 rounded-lg p-3 h-40 overflow-y-auto text-xs space-y-2">
+        <div class="text-slate-400 font-mono">
+          Enter your Gemini API key above, then ask a question or click a quick prompt.
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-1.5">
+        <button type="button" class="btn btn-secondary !py-1 !px-2.5 text-[11px]" onclick="askGeminiQuick('Give me a quick 5-card poker round strategy tip for my current RR bankroll.')">
+          Poker Round Tip
+        </button>
+        <button type="button" class="btn btn-secondary !py-1 !px-2.5 text-[11px]" onclick="askGeminiQuick('Explain the odds and payout multiplier choices in RR Dice and Video Poker.')">
+          Odds &amp; Payouts
+        </button>
+        <button type="button" class="btn btn-secondary !py-1 !px-2.5 text-[11px]" onclick="askGeminiQuick('How can I manage my RR balance safely across deposits, games, and withdrawals?')">
+          Bankroll Check
+        </button>
+      </div>
+
+      <div class="flex gap-2">
+        <input
+          id="gemini-prompt-input"
+          type="text"
+          placeholder="Ask Gemini AI anything..."
+          class="flex-1 text-xs"
+          onkeydown="if (event.key === 'Enter') sendGeminiPrompt()"
+        />
+        <button id="btn-gemini-send" type="button" class="btn btn-emerald !py-1.5 !px-3 text-xs" onclick="sendGeminiPrompt()">
+          Ask Gemini
+        </button>
+      </div>
+    </section>
+
     <!-- HEADER & NICKNAME + WALLET BAR -->
     <header class="card flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
       <div>
@@ -1000,9 +880,9 @@
 
     let t5Pot = 0;
     let t5Active = false;
-    let t5Round = 0; // 1..4
+    let t5Round = 0;
     let t5Deck = [];
-    let t5YourCards = []; // up to 5 cards (2 hole + 3 board)
+    let t5YourCards = [];
     let t5SeatStacks = [0, 0, 0, 0, 0];
     let t5Folded = [false, false, false, false, false];
     let t5SeatActions = ["Ready", "Ready", "Ready", "Ready", "Ready"];
@@ -1074,7 +954,7 @@
       if (!spendRr(buyin, "5-Seat Poker Buy-In")) return;
 
       t5Deck = buildShuffledDeck();
-      t5YourCards = t5Deck.splice(0, 2); // Round 1 deals 2 hole cards
+      t5YourCards = t5Deck.splice(0, 2);
       t5Round = 1;
       t5Folded = [false, false, false, false, false];
       t5SeatStacks = [buyin - 10, buyin - 10, buyin - 10, buyin - 10, buyin - 10];
@@ -1191,7 +1071,6 @@
 
       if (t5Round < 4) {
         t5Round += 1;
-        // Deal additional cards so total reaches 5 cards by Round 3 (2 hole + 2 on Round 2 + 1 on Round 3 = 5)
         if (t5Round === 2 && t5YourCards.length < 4) {
           t5YourCards.push(...t5Deck.splice(0, 2));
         } else if (t5Round === 3 && t5YourCards.length < 5) {
