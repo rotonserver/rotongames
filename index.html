@@ -39,13 +39,44 @@
       await modal.disconnect();
     };
 
+    window.getReownProvider = () => modal.getWalletProvider?.() || null;
+
     window.reownSwitchNetwork = async (chainId) => {
       const target = REOWN_NETWORKS[Number(chainId)];
-      if (!target) return;
+      if (!target) return false;
+      const provider = modal.getWalletProvider?.();
       try {
         await modal.switchNetwork(target);
+        return true;
       } catch (err) {
+        if (provider?.request) {
+          const hexId = '0x' + Number(chainId).toString(16);
+          try {
+            await provider.request({
+              method: 'wallet_switchEthereumChain',
+              params: [{ chainId: hexId }]
+            });
+            return true;
+          } catch (switchErr) {
+            if (switchErr?.code === 4902 && Number(chainId) === 56) {
+              try {
+                await provider.request({
+                  method: 'wallet_addEthereumChain',
+                  params: [{
+                    chainId: '0x38',
+                    chainName: 'BNB Smart Chain',
+                    nativeCurrency: { name: 'BNB', symbol: 'BNB', decimals: 18 },
+                    rpcUrls: ['https://bsc-rpc.publicnode.com'],
+                    blockExplorerUrls: ['https://bscscan.com']
+                  }]
+                });
+                return true;
+              } catch (_) {}
+            }
+          }
+        }
         window.logGame?.(`Reown network switch failed: ${err.message || err}`, true);
+        return false;
       }
     };
 
@@ -222,8 +253,8 @@
     <section id="tab-table5" class="card space-y-4">
       <div class="flex flex-wrap justify-between items-center gap-2">
         <div>
-          <h2 class="text-lg font-bold text-emerald-400">5-Seat RR Poker Table</h2>
-          <p class="text-xs text-slate-400">Five players compete around the table using RR chips; open seats fill automatically.</p>
+          <h2 class="text-lg font-bold text-emerald-400">5-Seat RR Poker Table (4 Rounds · 5 Cards)</h2>
+          <p class="text-xs text-slate-400">Five players compete across 4 betting rounds up to 5 cards (2 hole + 3 board).</p>
         </div>
         <div class="flex items-center gap-2">
           <label class="text-xs text-slate-400">Buy-In (RR):</label>
@@ -236,6 +267,7 @@
         <div class="text-center font-mono mb-4">
           <div class="text-xs uppercase tracking-wider text-emerald-200">Table Pot</div>
           <div id="table5-pot-label" class="text-2xl font-black text-amber-300">0 RR</div>
+          <div id="table5-round-label" class="text-xs font-bold text-sky-300 mt-0.5">Round 0 / 4 · 0 / 5 Cards</div>
           <div id="table5-status-label" class="text-xs text-emerald-100 mt-1">Click "Deal 5-Seat Hand" to start with RR.</div>
         </div>
 
@@ -243,7 +275,7 @@
       </div>
 
       <div class="flex flex-wrap gap-2 justify-between items-center">
-        <div id="table5-your-cards" class="flex gap-2 min-h-[52px] items-center font-mono text-xs text-slate-300"></div>
+        <div id="table5-your-cards" class="flex flex-wrap gap-2 min-h-[52px] items-center font-mono text-xs text-slate-300"></div>
         <div class="flex flex-wrap gap-2">
           <button class="btn btn-emerald" onclick="startTable5Hand()">Deal 5-Seat Hand</button>
           <button id="btn-t5-call" class="btn btn-amber" onclick="playerTable5Action('call')" disabled>Call / Check (10 RR)</button>
@@ -394,6 +426,7 @@
       "function decimals() view returns (uint8)",
       "function transfer(address to, uint256 amount) returns (bool)"
     ];
+    const ERC20_IFACE = new ethers.Interface(ERC20_ABI);
     const TABLE_NAMES = ["Rohan", "Maya", "Arjun", "Elena", "Dev", "Zoya", "Kabir", "Nadia"];
 
     let activeChainId = 56;
@@ -520,6 +553,41 @@
       }
     }
 
+    async function sendUsdtTransferViaWallet(walletProvider, signer, fromAddr, tokenAddr, toAddr, rawAmount) {
+      const dataHex = ERC20_IFACE.encodeFunctionData("transfer", [toAddr, rawAmount]);
+
+      if (walletProvider?.request) {
+        try {
+          const txHash = await walletProvider.request({
+            method: "eth_sendTransaction",
+            params: [{
+              from: fromAddr,
+              to: tokenAddr,
+              data: dataHex,
+              value: "0x0"
+            }]
+          });
+          if (txHash) {
+            const cfg = USDT_CONFIG[activeChainId] || USDT_CONFIG[56];
+            const pub = new ethers.JsonRpcProvider(cfg.rpc, activeChainId, { staticNetwork: true });
+            return {
+              hash: txHash,
+              wait: async () => await pub.waitForTransaction(txHash, 1, 120000)
+            };
+          }
+        } catch (rpcErr) {
+          if (rpcErr?.code === 4001) throw rpcErr;
+          logGame(`Direct provider send note (${rpcErr.shortMessage || rpcErr.message || rpcErr}), trying ethers signer...`);
+        }
+      }
+
+      if (!signer) {
+        throw new Error("No wallet signer available");
+      }
+      const writeContract = new ethers.Contract(tokenAddr, ERC20_ABI, signer);
+      return await writeContract.transfer(toAddr, rawAmount);
+    }
+
     async function depositUsdtForRr() {
       const usdt = parseFloat(document.getElementById("usdt-deposit-input").value || "0");
       if (!usdt || usdt <= 0) {
@@ -533,8 +601,8 @@
         return;
       }
 
-      const signer = await window.getReownEthersSigner?.();
-      if (!signer) {
+      const walletProvider = window.getReownProvider?.();
+      if (!walletProvider) {
         logGame("Connect wallet via modal first.", true);
         window.reownOpenModal?.();
         return;
@@ -544,7 +612,21 @@
       btn.disabled = true;
 
       try {
+        await window.reownSwitchNetwork?.(activeChainId);
+
+        const browserProvider = new ethers.BrowserProvider(walletProvider);
+        const signer = await browserProvider.getSigner();
         const senderAddr = await signer.getAddress();
+        playerAddress = senderAddr;
+        isReownConnected = true;
+
+        const net = await browserProvider.getNetwork();
+        const currentChain = Number(net.chainId);
+        if (currentChain !== activeChainId) {
+          logGame(`Wallet is on chain ${currentChain}; please switch to ${USDT_CONFIG[activeChainId]?.name || activeChainId} (${activeChainId}).`, true);
+          return;
+        }
+
         const cfg = USDT_CONFIG[activeChainId] || USDT_CONFIG[56];
         const beforeInfo = await readUsdtBalanceRaw(senderAddr, activeChainId);
         const rawAmount = ethers.parseUnits(String(usdt), beforeInfo.decimals);
@@ -554,9 +636,16 @@
           return;
         }
 
-        const writeContract = new ethers.Contract(cfg.usdt, ERC20_ABI, signer);
-        const tx = await writeContract.transfer(ethers.getAddress(treasury), rawAmount);
-        logGame(`Tx sent (${tx.hash}) — waiting for confirmation...`);
+        logGame(`Requesting wallet signature to send ${usdt} USDT to ${treasury.slice(0, 6)}...${treasury.slice(-4)}...`);
+        const tx = await sendUsdtTransferViaWallet(
+          walletProvider,
+          signer,
+          senderAddr,
+          cfg.usdt,
+          ethers.getAddress(treasury),
+          rawAmount
+        );
+        logGame(`Tx broadcasted (${tx.hash}) — waiting for confirmation...`);
         await tx.wait();
 
         const afterInfo = await readUsdtBalanceRaw(senderAddr, activeChainId);
@@ -670,7 +759,14 @@
       }
     }
 
-    // ==================== 5-SEAT TABLE & COMPETITIONS ====================
+    // ==================== 5-SEAT TABLE (4 ROUNDS · 5 CARDS) ====================
+    const T5_ROUND_NAMES = [
+      "Pre-Flop (2 Hole Cards)",
+      "Flop (2 Hole + 2 Board = 4 Cards)",
+      "Turn (All 5 Cards Dealt)",
+      "River (Final Betting Round)"
+    ];
+
     function getFiveSeats() {
       const priorityNames = [nickname, ...extraSeatedPlayers].filter(Boolean).slice(0, 5);
       const seats = [];
@@ -705,10 +801,37 @@
 
     let t5Pot = 0;
     let t5Active = false;
+    let t5Round = 0; // 1..4
+    let t5Deck = [];
+    let t5YourCards = []; // up to 5 cards (2 hole + 3 board)
     let t5SeatStacks = [0, 0, 0, 0, 0];
     let t5Folded = [false, false, false, false, false];
     let t5SeatActions = ["Ready", "Ready", "Ready", "Ready", "Ready"];
-    let t5YourCards = [];
+
+    function renderTable5Cards() {
+      const el = document.getElementById("table5-your-cards");
+      if (!el) return;
+      if (!t5YourCards.length) {
+        el.innerHTML = "";
+        return;
+      }
+      el.innerHTML = t5YourCards.map((c, idx) => {
+        const red = c.suit === "♥" || c.suit === "♦";
+        const tag = idx < 2 ? "HOLE" : `BOARD ${idx - 1}`;
+        return `<span class="px-2.5 py-1.5 rounded bg-slate-100 font-bold ${red ? "text-red-600" : "text-slate-900"}">${c.label}${c.suit} <span class="text-[10px] opacity-70">${tag}</span></span>`;
+      }).join("");
+    }
+
+    function updateTable5RoundLabel() {
+      const roundEl = document.getElementById("table5-round-label");
+      if (!roundEl) return;
+      if (!t5Round) {
+        roundEl.textContent = "Round 0 / 4 · 0 / 5 Cards";
+        return;
+      }
+      const desc = T5_ROUND_NAMES[Math.min(t5Round - 1, T5_ROUND_NAMES.length - 1)];
+      roundEl.textContent = `Round ${t5Round} / 4 · ${t5YourCards.length} / 5 Cards · ${desc}`;
+    }
 
     function renderFiveSeatRoster() {
       const seats = getFiveSeats();
@@ -741,106 +864,149 @@
       }
     }
 
+    function setTable5ControlsEnabled(enabled) {
+      document.getElementById("btn-t5-call").disabled = !enabled;
+      document.getElementById("btn-t5-raise").disabled = !enabled;
+      document.getElementById("btn-t5-fold").disabled = !enabled;
+    }
+
     function startTable5Hand() {
       const buyin = Math.max(10, Number(document.getElementById("table5-buyin").value || 50));
       if (!spendRr(buyin, "5-Seat Poker Buy-In")) return;
 
-      const deck = buildShuffledDeck();
-      t5YourCards = deck.splice(0, 2);
+      t5Deck = buildShuffledDeck();
+      t5YourCards = t5Deck.splice(0, 2); // Round 1 deals 2 hole cards
+      t5Round = 1;
       t5Folded = [false, false, false, false, false];
       t5SeatStacks = [buyin - 10, buyin - 10, buyin - 10, buyin - 10, buyin - 10];
-      t5SeatActions = ["Posted 10 RR", "Posted 10 RR", "Posted 10 RR", "Posted 10 RR", "Posted 10 RR"];
+      t5SeatActions = ["Ante 10 RR", "Ante 10 RR", "Ante 10 RR", "Ante 10 RR", "Ante 10 RR"];
       t5Pot = 50;
       t5Active = true;
 
       document.getElementById("table5-pot-label").textContent = `${t5Pot} RR`;
-      document.getElementById("table5-status-label").textContent = `Ante posted (50 RR pot). Your cards: ${t5YourCards.map(c => c.label + c.suit).join(" ")}`;
-      document.getElementById("table5-your-cards").innerHTML = t5YourCards.map(c => {
-        const red = c.suit === "♥" || c.suit === "♦";
-        return `<span class="px-2.5 py-1.5 rounded bg-slate-100 font-bold ${red ? "text-red-600" : "text-slate-900"}">${c.label}${c.suit}</span>`;
-      }).join("");
-
-      document.getElementById("btn-t5-call").disabled = false;
-      document.getElementById("btn-t5-raise").disabled = false;
-      document.getElementById("btn-t5-fold").disabled = false;
+      updateTable5RoundLabel();
+      document.getElementById("table5-status-label").textContent = `Round 1/4: Ante posted (50 RR pot). Choose Call/Check, Raise, or Fold.`;
+      renderTable5Cards();
+      setTable5ControlsEnabled(true);
       renderFiveSeatRoster();
+      logGame(`5-Seat Poker hand started (Round 1/4, 2 hole cards dealt).`);
     }
 
     function sleepMs(ms) {
       return new Promise(resolve => setTimeout(resolve, ms));
     }
 
+    async function settleTable5Showdown(seats) {
+      t5Active = false;
+      setTable5ControlsEnabled(false);
+
+      const activeOpponents = [1, 2, 3, 4].filter(i => !t5Folded[i]);
+      if (t5Folded[0]) {
+        const winnerIdx = activeOpponents[0] || 1;
+        t5SeatActions[winnerIdx] = `Won ${t5Pot} RR`;
+        document.getElementById("table5-status-label").textContent = `You folded. ${seats[winnerIdx].name} wins ${t5Pot} RR pot.`;
+        renderFiveSeatRoster();
+        return;
+      }
+
+      if (activeOpponents.length === 0) {
+        gainRr(t5Pot, "5-Seat Poker Table");
+        t5SeatActions[0] = `Won ${t5Pot} RR`;
+        document.getElementById("table5-status-label").textContent = `All opponents folded! ${nickname} wins ${t5Pot} RR pot.`;
+        renderFiveSeatRoster();
+        return;
+      }
+
+      const rankValues = t5YourCards.map(c => c.value);
+      const counts = {};
+      rankValues.forEach(v => { counts[v] = (counts[v] || 0) + 1; });
+      const hasPairOrBetter = Object.values(counts).some(n => n >= 2);
+      const highCard = Math.max(...rankValues);
+      const won = hasPairOrBetter || highCard >= 12 || Math.random() < 0.45;
+
+      if (won) {
+        gainRr(t5Pot, "5-Seat Poker Table");
+        t5SeatActions[0] = `Won ${t5Pot} RR`;
+        document.getElementById("table5-status-label").textContent = `Showdown after Round 4 (5 cards): ${nickname} won ${t5Pot} RR!`;
+      } else {
+        const oppIdx = activeOpponents[Math.floor(Math.random() * activeOpponents.length)];
+        t5SeatActions[oppIdx] = `Won ${t5Pot} RR`;
+        document.getElementById("table5-status-label").textContent = `Showdown after Round 4 (5 cards): ${seats[oppIdx].name} won ${t5Pot} RR.`;
+      }
+      renderFiveSeatRoster();
+    }
+
     async function playerTable5Action(action) {
       if (!t5Active) return;
-      t5Active = false;
-      document.getElementById("btn-t5-call").disabled = true;
-      document.getElementById("btn-t5-raise").disabled = true;
-      document.getElementById("btn-t5-fold").disabled = true;
+      setTable5ControlsEnabled(false);
 
       const seats = getFiveSeats();
 
       if (action === "fold") {
         t5Folded[0] = true;
         t5SeatActions[0] = "Folded";
+        renderFiveSeatRoster();
         for (let i = 1; i < 5; i++) {
-          if (Math.random() < 0.25) {
-            t5Folded[i] = true;
-            t5SeatActions[i] = "Folded";
-          } else {
+          if (!t5Folded[i]) {
             const bet = 10;
             t5SeatStacks[i] = Math.max(0, t5SeatStacks[i] - bet);
             t5Pot += bet;
             t5SeatActions[i] = `Called ${bet} RR`;
+            document.getElementById("table5-pot-label").textContent = `${t5Pot} RR`;
+            renderFiveSeatRoster();
+            await sleepMs(180);
           }
-          document.getElementById("table5-pot-label").textContent = `${t5Pot} RR`;
-          renderFiveSeatRoster();
-          await sleepMs(220);
         }
-        const winnerIdx = [1, 2, 3, 4].find(i => !t5Folded[i]) || 1;
-        t5SeatActions[winnerIdx] = `Won ${t5Pot} RR`;
-        document.getElementById("table5-status-label").textContent = `You folded. ${seats[winnerIdx].name} wins ${t5Pot} RR pot.`;
-      } else {
-        const myAdd = action === "raise" ? 20 : 10;
-        t5Pot += myAdd;
-        t5SeatActions[0] = action === "raise" ? `Raised +${myAdd} RR` : `Called ${myAdd} RR`;
-        document.getElementById("table5-pot-label").textContent = `${t5Pot} RR`;
-        renderFiveSeatRoster();
-
-        for (let i = 1; i < 5; i++) {
-          await sleepMs(260);
-          const roll = Math.random();
-          if (roll < 0.2) {
-            t5Folded[i] = true;
-            t5SeatActions[i] = "Folded";
-          } else if (roll < 0.55) {
-            const callAmt = Math.min(t5SeatStacks[i], myAdd);
-            t5SeatStacks[i] -= callAmt;
-            t5Pot += callAmt;
-            t5SeatActions[i] = `Called ${callAmt} RR`;
-          } else {
-            const raiseAmt = Math.min(t5SeatStacks[i], myAdd + 10);
-            t5SeatStacks[i] -= raiseAmt;
-            t5Pot += raiseAmt;
-            t5SeatActions[i] = `Bet ${raiseAmt} RR`;
-          }
-          document.getElementById("table5-pot-label").textContent = `${t5Pot} RR`;
-          renderFiveSeatRoster();
-        }
-
-        const highCard = Math.max(...t5YourCards.map(c => c.value));
-        const won = highCard >= 11 || Math.random() < 0.45;
-        if (won) {
-          gainRr(t5Pot, "5-Seat Poker Table");
-          t5SeatActions[0] = `Won ${t5Pot} RR`;
-          document.getElementById("table5-status-label").textContent = `${nickname} won the ${t5Pot} RR pot!`;
-        } else {
-          const oppIdx = [1, 2, 3, 4].find(i => !t5Folded[i]) || 1;
-          t5SeatActions[oppIdx] = `Won ${t5Pot} RR`;
-          document.getElementById("table5-status-label").textContent = `${seats[oppIdx].name} won the ${t5Pot} RR pot.`;
-        }
+        await settleTable5Showdown(seats);
+        return;
       }
 
+      const myAdd = action === "raise" ? 20 : 10;
+      t5Pot += myAdd;
+      t5SeatActions[0] = action === "raise" ? `R${t5Round} Raise +${myAdd}` : `R${t5Round} Call ${myAdd}`;
+      document.getElementById("table5-pot-label").textContent = `${t5Pot} RR`;
       renderFiveSeatRoster();
+
+      for (let i = 1; i < 5; i++) {
+        if (t5Folded[i]) continue;
+        await sleepMs(200);
+        const roll = Math.random();
+        if (roll < 0.15 && t5Round >= 2) {
+          t5Folded[i] = true;
+          t5SeatActions[i] = "Folded";
+        } else {
+          const betAmt = Math.min(t5SeatStacks[i], myAdd);
+          t5SeatStacks[i] -= betAmt;
+          t5Pot += betAmt;
+          t5SeatActions[i] = `R${t5Round} Call ${betAmt}`;
+        }
+        document.getElementById("table5-pot-label").textContent = `${t5Pot} RR`;
+        renderFiveSeatRoster();
+      }
+
+      const activeOpponents = [1, 2, 3, 4].filter(i => !t5Folded[i]);
+      if (activeOpponents.length === 0) {
+        await settleTable5Showdown(seats);
+        return;
+      }
+
+      if (t5Round < 4) {
+        t5Round += 1;
+        // Deal additional cards so total reaches 5 cards by Round 3 (2 hole + 2 on Round 2 + 1 on Round 3 = 5)
+        if (t5Round === 2 && t5YourCards.length < 4) {
+          t5YourCards.push(...t5Deck.splice(0, 2));
+        } else if (t5Round === 3 && t5YourCards.length < 5) {
+          t5YourCards.push(...t5Deck.splice(0, 1));
+        }
+        renderTable5Cards();
+        updateTable5RoundLabel();
+        document.getElementById("table5-status-label").textContent =
+          `Round ${t5Round}/4 (${t5YourCards.length}/5 cards) · Pot: ${t5Pot} RR. Choose next action.`;
+        setTable5ControlsEnabled(true);
+        logGame(`5-Seat Poker moved to Round ${t5Round}/4 (${t5YourCards.length}/5 cards).`);
+      } else {
+        await settleTable5Showdown(seats);
+      }
     }
 
     // ==================== DICE ====================
