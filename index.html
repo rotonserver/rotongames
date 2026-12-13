@@ -183,6 +183,180 @@
   </style>
 </head>
 <body>
+<!-- ==================== GEMINI AI ASSISTANT ==================== -->
+<section id="gemini-ai-widget" class="card space-y-3">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+    <div>
+      <h2 class="text-base font-bold text-sky-300">Gemini AI Assistant</h2>
+      <p class="text-xs text-slate-400">
+        Ask about poker hands, odds, RR bankroll tips, or console features (<span class="font-mono text-slate-300">models/gemini-3.5-flash-lite</span>).
+      </p>
+    </div>
+    <div class="flex items-center gap-2">
+      <input
+        id="gemini-api-key-input"
+        type="password"
+        placeholder="Paste Gemini API Key"
+        class="w-48 text-xs font-mono"
+        onchange="saveGeminiApiKey()"
+      />
+      <button type="button" class="btn btn-secondary !py-1.5 !px-2.5 text-xs" onclick="saveGeminiApiKey()">
+        Save Key
+      </button>
+    </div>
+  </div>
+
+  <div id="gemini-chat-output" class="bg-slate-950 border border-slate-800 rounded-lg p-3 h-40 overflow-y-auto text-xs space-y-2">
+    <div class="text-slate-400 font-mono">
+      Enter your Gemini API key above, then ask a question or click a quick prompt.
+    </div>
+  </div>
+
+  <div class="flex flex-wrap gap-1.5">
+    <button type="button" class="btn btn-secondary !py-1 !px-2.5 text-[11px]" onclick="askGeminiQuick('Give me a quick 5-card poker round strategy tip for my current RR bankroll.')">
+      Poker Round Tip
+    </button>
+    <button type="button" class="btn btn-secondary !py-1 !px-2.5 text-[11px]" onclick="askGeminiQuick('Explain the odds and payout multiplier choices in RR Dice and Video Poker.')">
+      Odds &amp; Payouts
+    </button>
+    <button type="button" class="btn btn-secondary !py-1 !px-2.5 text-[11px]" onclick="askGeminiQuick('How can I manage my RR balance safely across deposits, games, and withdrawals?')">
+      Bankroll Check
+    </button>
+  </div>
+
+  <div class="flex gap-2">
+    <input
+      id="gemini-prompt-input"
+      type="text"
+      placeholder="Ask Gemini AI anything..."
+      class="flex-1 text-xs"
+      onkeydown="if (event.key === 'Enter') sendGeminiPrompt()"
+    />
+    <button id="btn-gemini-send" type="button" class="btn btn-emerald !py-1.5 !px-3 text-xs" onclick="sendGeminiPrompt()">
+      Ask Gemini
+    </button>
+  </div>
+</section>
+
+<script>
+  const GEMINI_MODEL = "models/gemini-3.5-flash-lite";
+  const GEMINI_KEY_STORAGE = "roton_gemini_api_key";
+
+  function getGeminiApiKey() {
+    const inputEl = document.getElementById("gemini-api-key-input");
+    const fromInput = (inputEl?.value || "").trim();
+    if (fromInput) return fromInput;
+    return (localStorage.getItem(GEMINI_KEY_STORAGE) || "").trim();
+  }
+
+  function saveGeminiApiKey() {
+    const inputEl = document.getElementById("gemini-api-key-input");
+    const key = (inputEl?.value || "").trim();
+    if (!key) {
+      localStorage.removeItem(GEMINI_KEY_STORAGE);
+      window.logGame?.("Cleared saved Gemini API key.");
+      return;
+    }
+    localStorage.setItem(GEMINI_KEY_STORAGE, key);
+    window.logGame?.("Saved Gemini API key locally in browser.");
+  }
+
+  function appendGeminiBubble(role, text, isError = false) {
+    const box = document.getElementById("gemini-chat-output");
+    if (!box) return;
+    const row = document.createElement("div");
+    row.className = isError
+      ? "text-rose-400 font-mono"
+      : role === "user"
+      ? "text-amber-300 font-mono"
+      : "text-slate-100 whitespace-pre-wrap leading-relaxed";
+    row.textContent = role === "user" ? `You: ${text}` : isError ? `Error: ${text}` : `Gemini: ${text}`;
+    box.appendChild(row);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function buildGeminiContextPrompt(userPrompt) {
+    const nick = typeof nickname !== "undefined" ? nickname : "GuestPlayer";
+    const bal = typeof rrBalance !== "undefined" ? Number(rrBalance).toFixed(2) : "1000.00";
+    const chain = typeof activeChainId !== "undefined" ? activeChainId : 56;
+    const roundInfo = typeof t5Round !== "undefined" && t5Round > 0
+      ? `Active 5-Seat Poker Round ${t5Round}/4 with pot ${typeof t5Pot !== "undefined" ? t5Pot : 0} RR.`
+      : "No active 5-Seat Poker hand.";
+
+    return [
+      "You are the helpful assistant inside the ROTON RR Game Console (rate: 1 USDT = 100 RR).",
+      `Current player state: nickname="${nick}", RR balance=${bal} RR, chainId=${chain}. ${roundInfo}`,
+      "Keep responses concise, practical, and easy to read on mobile.",
+      "",
+      `User question: ${userPrompt}`
+    ].join("\n");
+  }
+
+  async function askGeminiQuick(promptText) {
+    const inputEl = document.getElementById("gemini-prompt-input");
+    if (inputEl) inputEl.value = promptText;
+    await sendGeminiPrompt();
+  }
+
+  async function sendGeminiPrompt() {
+    const inputEl = document.getElementById("gemini-prompt-input");
+    const btnEl = document.getElementById("btn-gemini-send");
+    const promptText = (inputEl?.value || "").trim();
+
+    if (!promptText) return;
+
+    const apiKey = getGeminiApiKey();
+    if (!apiKey) {
+      appendGeminiBubble("assistant", "Please enter and save a Gemini API key first.", true);
+      return;
+    }
+
+    appendGeminiBubble("user", promptText);
+    if (inputEl) inputEl.value = "";
+    if (btnEl) btnEl.disabled = true;
+
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [
+            {
+              role: "user",
+              parts: [{ text: buildGeminiContextPrompt(promptText) }]
+            }
+          ]
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error?.message || `HTTP ${res.status}`);
+      }
+
+      const replyText =
+        data?.candidates?.[0]?.content?.parts
+          ?.map((p) => p?.text || "")
+          .join("")
+          .trim() || "No response text returned.";
+
+      appendGeminiBubble("assistant", replyText);
+    } catch (err) {
+      appendGeminiBubble("assistant", err.message || String(err), true);
+    } finally {
+      if (btnEl) btnEl.disabled = false;
+    }
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    const savedKey = localStorage.getItem(GEMINI_KEY_STORAGE) || "";
+    const keyInput = document.getElementById("gemini-api-key-input");
+    if (keyInput && savedKey) keyInput.value = savedKey;
+  });
+</script>
+
+  
   <div class="shell">
     <!-- HEADER & NICKNAME + WALLET BAR -->
     <header class="card flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
